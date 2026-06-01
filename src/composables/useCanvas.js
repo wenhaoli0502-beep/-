@@ -1,5 +1,4 @@
 import { computed, nextTick, ref } from 'vue'
-import { validateImageFile, compressImage, fileToDataURL } from '../utils'
 
 const MAX_DRAWING_HISTORY = 15
 
@@ -28,11 +27,7 @@ export function useCanvas() {
   const previousMode = ref('drawing')
   const showEditModal = ref(false)
 
-  const fileInput = ref(null)
-  const uploadedImage = ref(null)
-
   const hasContent = computed(() => {
-    if (workMode.value === 'upload' && uploadedImage.value) return true
     if (workMode.value === 'drawing') return hasDrawnContent.value
     return false
   })
@@ -272,45 +267,11 @@ export function useCanvas() {
 
   const toggleMenu = () => { menuOpen.value = !menuOpen.value }
 
-  const triggerUpload = () => {
-    workMode.value = 'upload'
-    if (fileInput.value) fileInput.value.click()
-  }
-
-  const processImageFile = async (file) => {
-    const validation = validateImageFile(file)
-    if (!validation.valid) { window.$toast?.warning(validation.message); return }
-    try {
-      const originalDataUrl = await fileToDataURL(file)
-      const compressedDataUrl = await compressImage(originalDataUrl, {
-        maxWidth: 1920, maxHeight: 1920, quality: 0.8, format: 'image/jpeg'
-      })
-      uploadedImage.value = compressedDataUrl
-    } catch {
-      window.$toast?.error('图片处理失败，请重试')
-    }
-  }
-
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0]
-    if (file) processImageFile(file)
-  }
-
-  const handleDrop = (e) => {
-    const file = e.dataTransfer.files[0]
-    if (file && file.type.startsWith('image/')) processImageFile(file)
-  }
-
-  const removeUploadedImage = () => {
-    uploadedImage.value = null
-    if (fileInput.value) fileInput.value.value = ''
-  }
-
   return {
     // refs
     drawingCanvas, isDrawing, currentTool, currentColor, brushSize, showColorPanel,
     drawingHistory, historyIndex, menuOpen, initialCanvasData, hasDrawnContent,
-    workMode, previousMode, showEditModal, fileInput, uploadedImage,
+    workMode, previousMode, showEditModal,
     // constants
     colorPresets,
     // computed
@@ -319,7 +280,5 @@ export function useCanvas() {
     initCanvas, setupResizeObserver, cleanupCanvas, saveDrawingState, undoDrawing, clearCanvas, startDrawing, draw, stopDrawing,
     // work mode
     switchWorkMode, toggleMenu,
-    // upload
-    triggerUpload, handleFileUpload, handleDrop, removeUploadedImage,
   }
 }

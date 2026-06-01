@@ -191,16 +191,7 @@ class AIImageService:
                 self._store_in_cache(cache_key, result)
                 return result
 
-            # ── 模式 2: 上传图片 → img2img 风格迁移 ──
-            elif has_image and work_mode == "upload":
-                result = await self._sd_img2img_generate(
-                    sketch_image, full_prompt, full_negative,
-                    style, steps, cfg, denoising, resolution
-                )
-                self._store_in_cache(cache_key, result)
-                return result
-
-            # ── 模式 3: 纯文本 → txt2img ──
+            # ── 模式 2: 纯文本 → txt2img ──
             else:
                 result = await self._sd_txt2img_generate(
                     full_prompt, full_negative, style, steps, cfg, resolution

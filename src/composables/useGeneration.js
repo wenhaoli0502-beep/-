@@ -162,11 +162,10 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
     if (!canvas.hasContent.value) return
     isGenerating.value = true
 
+    // 仅画板模式取草图；纯文生图时 sourceImage 为空（走 txt2img）
     let sourceImage
     if (canvas.workMode.value === 'drawing' && canvas.drawingCanvas.value) {
       sourceImage = canvas.drawingCanvas.value.toDataURL()
-    } else if (canvas.workMode.value === 'upload' && canvas.uploadedImage.value) {
-      sourceImage = canvas.uploadedImage.value
     }
 
     const styleId = selectedStyle.value?.id || 'ink'

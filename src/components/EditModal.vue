@@ -20,13 +20,6 @@
                   <span>返回画板重新绘制</span>
                 </div>
               </div>
-              <div class="edit-option" @click="$emit('return-upload')">
-                <div class="option-icon">📎</div>
-                <div class="option-info">
-                  <strong>更换图片</strong>
-                  <span>上传新的草图图片</span>
-                </div>
-              </div>
               <div class="edit-option" @click="$emit('adjust-params')">
                 <div class="option-icon">⚙️</div>
                 <div class="option-info">
@@ -44,7 +37,7 @@
 
 <script setup>
 defineProps({ show: { type: Boolean, default: false } })
-defineEmits(['close', 'return-drawing', 'return-upload', 'adjust-params'])
+defineEmits(['close', 'return-drawing', 'adjust-params'])
 </script>
 
 <style scoped>

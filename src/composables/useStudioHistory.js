@@ -47,11 +47,8 @@ export function useStudioHistory({ historyApi, isAuthenticated, gen, canvas }) {
   }
 
   const restoreHistoryRecord = (record) => {
+    // 仅恢复生成结果展示；草图（如果有）不再回填——保持 drawing 模式干净
     if (record.generated_image) gen.generatedImage.value = record.generated_image
-    if (record.sketch_image) {
-      canvas.uploadedImage.value = record.sketch_image
-      canvas.workMode.value = 'upload'
-    }
     const nextStyle = gen.styles.find((s) => s.id === record.style)
     if (nextStyle) gen.selectedStyle.value = nextStyle
     showStudioHistory.value = false

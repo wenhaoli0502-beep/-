@@ -1,7 +1,7 @@
 <template>
   <div class="chat-mode">
     <div class="chat-container">
-      <!-- 顶栏：模型切换 + 上传图片 -->
+      <!-- 顶栏：模型切换 -->
       <div class="dialog-toolbar">
         <div class="chat-model-selector">
           <button class="chat-model-btn" @click="showModelMenu = !showModelMenu">
@@ -26,18 +26,6 @@
             </template>
           </div>
         </div>
-
-        <button class="dialog-upload-btn" @click="$emit('trigger-upload')" title="上传图片">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <span>上传图片</span>
-        </button>
-        <input type="file" ref="fileInput" accept="image/*" class="hidden-input" @change="$emit('handle-upload', $event)" />
-      </div>
-
-      <!-- 已上传图片预览 -->
-      <div v-if="uploadedImage" class="chat-image-preview-bar">
-        <img :src="uploadedImage" alt="已上传图片" />
-        <button class="remove-preview-btn" @click="$emit('remove-upload')">×</button>
       </div>
 
       <!-- 对话历史 -->
@@ -59,7 +47,7 @@
           type="text"
           :value="inputText"
           class="chat-input"
-          placeholder="描述你想要的画面，或直接发送使用上传图片生成..."
+          placeholder="输入文字描述或一句诗，回车发送"
           @input="$emit('update:inputText', $event.target.value)"
           @keyup.enter="$emit('send')"
         />
@@ -77,18 +65,15 @@ import { ref, computed } from 'vue'
 const props = defineProps({
   messages: { type: Array, default: () => [] },
   inputText: { type: String, default: '' },
-  uploadedImage: { type: String, default: null },
   availableModels: { type: Object, default: () => ({}) },
   selectedModel: { type: String, default: 'sd-txt2img' }
 })
 
 const emit = defineEmits([
-  'update:inputText', 'send', 'trigger-upload', 'handle-upload',
-  'remove-upload', 'preview-image', 'select-model'
+  'update:inputText', 'send', 'preview-image', 'select-model'
 ])
 
 const showModelMenu = ref(false)
-const fileInput = ref(null)
 const chatHistoryRef = ref(null)
 
 const firstProviderModels = computed(() => {
@@ -101,16 +86,14 @@ const currentModelName = computed(() => {
   return models[props.selectedModel]?.name || '选择模型'
 })
 
-const canSend = computed(() => {
-  return (props.inputText && props.inputText.trim()) || props.uploadedImage
-})
+const canSend = computed(() => props.inputText && props.inputText.trim())
 
 function selectModel(provider, modelId) {
   showModelMenu.value = false
   emit('select-model', provider, modelId)
 }
 
-defineExpose({ fileInput, chatHistoryRef })
+defineExpose({ chatHistoryRef })
 </script>
 
 <style scoped>
@@ -125,7 +108,7 @@ defineExpose({ fileInput, chatHistoryRef })
   box-shadow: var(--shadow-xl); overflow: hidden;
 }
 .dialog-toolbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  display: flex; align-items: center; gap: 0.5rem;
   padding: 0.5rem 1rem; border-bottom: 1px solid rgba(143, 117, 87, 0.1);
   background: var(--bg-glass-light);
 }
@@ -151,26 +134,6 @@ defineExpose({ fileInput, chatHistoryRef })
 .model-option:hover { background: var(--color-primary-light); }
 .model-option.active { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; }
 .model-empty { padding: 1rem 0.5rem; text-align: center; font-size: 0.8rem; color: var(--color-text-hint); }
-
-.dialog-upload-btn {
-  display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem;
-  border: 1px dashed rgba(143, 117, 87, 0.3); border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.5); color: var(--color-text-tertiary);
-  font-size: 0.78rem; cursor: pointer; transition: all var(--transition-base);
-}
-.dialog-upload-btn:hover { background: var(--color-primary-light); border-color: var(--color-primary); }
-
-.chat-image-preview-bar {
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem;
-  border-bottom: 1px solid rgba(143, 117, 87, 0.1); background: rgba(255, 255, 255, 0.5);
-}
-.chat-image-preview-bar img { height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
-.remove-preview-btn {
-  width: 24px; height: 24px; border: none; border-radius: 50%;
-  background: rgba(30, 24, 19, 0.1); color: var(--color-text-secondary);
-  cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
-}
-.remove-preview-btn:hover { background: var(--bg-dark-btn); color: var(--color-text-on-primary); }
 
 .chat-history {
   flex: 1; padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
@@ -216,7 +179,6 @@ defineExpose({ fileInput, chatHistoryRef })
 .send-btn:hover:not(:disabled) { transform: scale(1.05); box-shadow: var(--shadow-btn); }
 .send-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
-.hidden-input { display: none; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 768px) {

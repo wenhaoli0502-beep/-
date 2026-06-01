@@ -157,10 +157,10 @@
                     />
                   </div>
 
-                  <div class="tool-divider" v-if="canvas.workMode !== 'upload'"/>
+                  <div class="tool-divider"/>
 
                   <!-- 分辨率选择 -->
-                  <div class="param-inline" v-if="canvas.workMode !== 'upload'">
+                  <div class="param-inline">
                     <select :value="gen.selectedResolution" class="param-select" @change="gen.selectedResolution = $event.target.value">
                       <option v-for="r in gen.resolutions" :key="r.id" :value="r.id">{{ r.label }}</option>
                     </select>
@@ -237,14 +237,10 @@
         v-else-if="appMode === 'chat'"
         :messages="chat.chatMessages"
         :inputText="chat.chatInput"
-        :uploadedImage="chat.uploadedChatImage"
         :availableModels="gen.availableModels"
         :selectedModel="gen.selectedModel"
         @update:inputText="chat.chatInput = $event"
         @send="chat.sendChatMessage"
-        @trigger-upload="chat.triggerUpload"
-        @handle-upload="chat.handleChatUpload"
-        @remove-upload="chat.removeChatUpload"
         @preview-image="openPreview"
         @select-model="(provider, modelId) => gen.selectModel(provider, modelId)"
       />
@@ -255,7 +251,6 @@
       :show="canvas.showEditModal"
       @close="canvas.showEditModal = false"
       @return-drawing="returnToDrawing"
-      @return-upload="returnToUpload"
       @adjust-params="canvas.showEditModal = false"
     />
     <ImagePreview :show="showPreview" :image="previewImage" @close="closePreview" />
@@ -302,13 +297,8 @@ const chat = reactive(rawChat)
 const history = reactive(rawHistory)
 
 const drawingCanvas = rawCanvas.drawingCanvas
-const fileInput = rawCanvas.fileInput
 
 const returnToDrawing = () => { canvas.showEditModal = false; gen.generatedImage = null }
-const returnToUpload = () => {
-  canvas.showEditModal = false; canvas.workMode = 'upload'; canvas.uploadedImage = null
-  if (fileInput.value) fileInput.value.click()
-}
 
 const setDefaultModel = (mode) => {
   gen.selectModel('sd_webui', mode === 'canvas' ? 'sd-controlnet-scribble' : 'sd-txt2img')
