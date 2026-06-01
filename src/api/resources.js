@@ -20,7 +20,7 @@ function mapResource(r) {
 export const resourcesApi = {
   async getResources(category) {
     const qs = category ? `?category=${encodeURIComponent(category)}` : ''
-    const data = await apiClient.get(`/resources${qs}`)
+    const data = await apiClient.get(`/api/resources${qs}`)
     return data.map(mapResource)
   }
 }

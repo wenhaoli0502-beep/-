@@ -1,17 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List, Optional
 from datetime import datetime, date
-import json
 
 from database import get_db
 from models import HistoryRecord, User
-from schemas import HistoryRecordCreate, HistoryRecord
+from schemas import HistoryRecordCreate, HistoryRecord as HistoryRecordSchema
 from security import get_current_active_user
 
 router = APIRouter(prefix="/api/history", tags=["历史记录"])
 
-@router.post("", response_model=HistoryRecord, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=HistoryRecordSchema, status_code=status.HTTP_201_CREATED)
 async def create_history_record(
     record: HistoryRecordCreate,
     db: Session = Depends(get_db),
@@ -33,7 +33,7 @@ async def create_history_record(
     db.refresh(db_record)
     return db_record
 
-@router.get("", response_model=List[HistoryRecord])
+@router.get("", response_model=List[HistoryRecordSchema])
 async def get_history_records(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
@@ -66,7 +66,7 @@ async def get_history_records(
     records = query.order_by(HistoryRecord.created_at.desc()).offset(skip).limit(limit).all()
     return records
 
-@router.get("/{record_id}", response_model=HistoryRecord)
+@router.get("/{record_id}", response_model=HistoryRecordSchema)
 async def get_history_record(
     record_id: int,
     db: Session = Depends(get_db),
@@ -112,25 +112,25 @@ async def get_history_statistics(
     # 按风格统计
     style_counts = db.query(
         HistoryRecord.style,
-        db.func.count(HistoryRecord.id)
+        func.count(HistoryRecord.id)
     ).filter(
         HistoryRecord.user_id == current_user.id,
         HistoryRecord.style.isnot(None)
     ).group_by(HistoryRecord.style).all()
-    
+
     styles = {style: count for style, count in style_counts}
-    
+
     # 按日期统计（最近30天）
     from datetime import timedelta
     thirty_days_ago = datetime.now() - timedelta(days=30)
-    
+
     daily_counts = db.query(
-        db.func.date(HistoryRecord.created_at),
-        db.func.count(HistoryRecord.id)
+        func.date(HistoryRecord.created_at),
+        func.count(HistoryRecord.id)
     ).filter(
         HistoryRecord.user_id == current_user.id,
         HistoryRecord.created_at >= thirty_days_ago
-    ).group_by(db.func.date(HistoryRecord.created_at)).all()
+    ).group_by(func.date(HistoryRecord.created_at)).all()
     
     daily = {str(d): c for d, c in daily_counts}
     

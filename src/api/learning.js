@@ -12,12 +12,12 @@ function mapPoem(p) {
 
 export const learningApi = {
   async getPoems() {
-    const data = await apiClient.get('/learning/poems')
+    const data = await apiClient.get('/api/learning/poems')
     return data.map(mapPoem)
   },
 
   async getPoem(id) {
-    const data = await apiClient.get(`/learning/poems/${id}`)
+    const data = await apiClient.get(`/api/learning/poems/${id}`)
     return mapPoem(data)
   }
 }

@@ -11,23 +11,23 @@ export const galleryApi = {
     if (params.search) query.set('search', params.search)
 
     const qs = query.toString()
-    return apiClient.get(`/gallery/poems${qs ? '?' + qs : ''}`)
+    return apiClient.get(`/api/gallery/poems${qs ? '?' + qs : ''}`)
   },
 
   async getPoem(id) {
-    return apiClient.get(`/gallery/poems/${id}`)
+    return apiClient.get(`/api/gallery/poems/${id}`)
   },
 
   async likePoem(id) {
-    return apiClient.post(`/gallery/poems/${id}/like`)
+    return apiClient.post(`/api/gallery/poems/${id}/like`)
   },
 
   async collectPoem(id) {
-    return apiClient.post(`/gallery/poems/${id}/collect`)
+    return apiClient.post(`/api/gallery/poems/${id}/collect`)
   },
 
   async getStats() {
-    return apiClient.get('/gallery/stats')
+    return apiClient.get('/api/gallery/stats')
   }
 }
 

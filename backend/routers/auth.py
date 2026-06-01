@@ -7,7 +7,7 @@ import time
 
 from database import get_db
 from models import User
-from schemas import User, Token, SendCodeRequest, SendCodeResponse, PhoneLogin, PhoneRegister
+from schemas import User as UserSchema, Token, SendCodeRequest, SendCodeResponse, PhoneLogin, PhoneRegister
 from security import (
     create_access_token,
     ACCESS_TOKEN_EXPIRE_MINUTES
@@ -120,7 +120,7 @@ async def login(payload: PhoneLogin, request: Request, db: Session = Depends(get
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
-@router.post("/register", response_model=User)
+@router.post("/register", response_model=UserSchema)
 async def register(payload: PhoneRegister, request: Request, db: Session = Depends(get_db)):
     """手机号注册"""
     if not _check_auth_rate_limit(request.client.host):
@@ -162,7 +162,7 @@ async def register(payload: PhoneRegister, request: Request, db: Session = Depen
 
     db_user = User(
         phone=phone,
-        username=request.username or phone,
+        username=payload.username or phone,
         hashed_password=None
     )
     db.add(db_user)
