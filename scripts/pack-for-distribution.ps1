@@ -39,15 +39,20 @@ foreach ($m in $models) {
     Write-OK "$($m.File) ($sizeMB MB)"
 }
 
-# ─── 2. 把模型暂时拷到 external_models/ ─────────────────
-Write-Step "2/4  把模型整理到 external_models/"
+# ─── 2. 确保 external_models/ 已就绪（只补缺失文件） ─────
+Write-Step "2/4  确保 external_models/ 内含全部模型"
 $extDir = "$projectRoot\external_models"
-if (Test-Path $extDir) { Remove-Item $extDir -Recurse -Force }
 foreach ($m in $models) {
     $sub = "$extDir\$($m.Sub)"
-    New-Item -ItemType Directory -Path $sub -Force | Out-Null
-    Copy-Item "$sdWebUI\models\$($m.Sub)\$($m.File)" "$sub\$($m.File)"
-    Write-OK "拷入 $($m.File)"
+    $dstFile = "$sub\$($m.File)"
+    if (Test-Path $dstFile) {
+        $sizeMB = [math]::Round((Get-Item $dstFile).Length / 1MB, 1)
+        Write-OK "已有 $($m.File) ($sizeMB MB)，跳过"
+    } else {
+        New-Item -ItemType Directory -Path $sub -Force | Out-Null
+        Copy-Item "$sdWebUI\models\$($m.Sub)\$($m.File)" $dstFile
+        Write-OK "从 SD WebUI 拷入 $($m.File)"
+    }
 }
 
 # ─── 3. 用 tar.exe 打包 ─────────────────────────────────
@@ -89,10 +94,9 @@ if (-not (Test-Path $outZip)) {
 $zipSizeGB = [math]::Round((Get-Item $outZip).Length / 1GB, 2)
 Write-OK "包大小: $zipSizeGB GB"
 
-# ─── 4. 清理 ────────────────────────────────────────────
-Write-Step "4/4  清理临时文件"
-Remove-Item $extDir -Recurse -Force
-Write-OK "external_models/ 已清掉（避免污染日常开发）"
+# ─── 4. 保留 external_models/ ───────────────────────────
+Write-Step "4/4  保留 external_models/ 供下次再打包复用"
+Write-OK "external_models/ 没有删除（已在 .gitignore 里，不会进 git）"
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
