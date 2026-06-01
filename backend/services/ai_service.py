@@ -315,9 +315,11 @@ class AIImageService:
 
         width, height = resolution
 
-        # ControlNet 配置 — 提高 weight 让草图更强力控制构图
-        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "1.15"))
-        cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.95"))
+        # ControlNet 配置 — weight 0.85 平衡草图引导与模型自由发挥
+        # 过高（>1.0）会让简陋草图绑死构图、抑制 prompt 内容；
+        # 过低（<0.6）则草图基本被忽略。0.85 是经验最佳点。
+        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.85"))
+        cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.80"))
 
         controlnet_args = [{
             "input_image": sketch_b64,
@@ -766,6 +768,46 @@ class AIImageService:
         "goddess", "immortal",
     )
 
+    # 短 prompt 增强字典 — 关键意象的常见英文修饰词
+    # 当用户只输入 1-3 词时，自动补充让画面更具象的提示
+    _ENRICHMENT_MAP = {
+        "tree":     "solitary ancient tree, gnarled trunk, branches reaching upward, foliage, central composition",
+        "pine":     "ancient pine tree, weathered trunk, needle-covered branches, single specimen",
+        "mountain": "majestic mountain peak, layered ridges, atmospheric perspective",
+        "river":    "winding river, flowing water reflecting sky, distant shore",
+        "moon":     "large bright moon, central in sky, glowing softly, surrounded by clouds",
+        "boat":     "wooden boat with sail, on calm water, single subject",
+        "bird":     "single bird in flight, wings spread, clear silhouette",
+        "crane":    "elegant crane with long legs, white plumage, single subject",
+        "bamboo":   "bamboo grove, slender stalks, tapered leaves, vertical composition",
+        "lotus":    "lotus flower on water, broad green leaves, single bloom",
+        "flower":   "blooming flower, clear petals, central focus, branches",
+        "snow":     "falling snowflakes, white scattered specks, cold winter atmosphere",
+        "rain":     "fine rain streaks, misty atmosphere, soft tones",
+        "cloud":    "drifting clouds, ethereal layered shapes, soft edges",
+        "house":    "traditional Chinese dwelling, tiled roof, garden, peaceful",
+        "bridge":   "arched stone bridge, over water, traditional design",
+        "pagoda":   "tall pagoda, multiple eaves, vertical composition",
+    }
+
+    def _enrich_sparse_prompt(self, translated: str) -> str:
+        """Build an enrichment string for sparse prompts.
+
+        Looks at each comma-separated keyword and appends the first matching
+        entry from _ENRICHMENT_MAP. Caps at 2 enrichments to avoid prompt
+        bloat (CLIP has a 77-token limit).
+        """
+        words = [w.strip().lower() for w in translated.split(",") if w.strip()]
+        additions = []
+        for w in words:
+            # 取关键词最后一个英文单词（"old fisherman" → "fisherman"），便于匹配
+            last = w.split()[-1] if w.split() else w
+            if last in self._ENRICHMENT_MAP:
+                additions.append(self._ENRICHMENT_MAP[last])
+                if len(additions) >= 2:
+                    break
+        return ", ".join(additions)
+
     # 检测是否为古风专用模型
     def _is_chinese_model(self) -> bool:
         m = (self._sd_current_model or "").lower()
@@ -797,6 +839,16 @@ class AIImageService:
                 prompt_text = translated
             else:
                 print(f"[SD] Chinese prompt has no recognized imagery, sending as-is: {prompt_text!r}")
+
+        # Prompt 增强：检测过短 prompt（≤3 个关键词），自动注入具象提示
+        # 否则 SD 在短 prompt 下会被风格关键词主导，画面变成抽象泼墨
+        if prompt_text:
+            keyword_count = len([k for k in prompt_text.split(",") if k.strip()])
+            if keyword_count <= 3:
+                enrichment = self._enrich_sparse_prompt(prompt_text)
+                if enrichment:
+                    print(f"[SD] Sparse prompt ({keyword_count} kws) → enriched with: {enrichment!r}")
+                    prompt_text = f"{prompt_text}, {enrichment}"
 
         has_sketch = bool(sketch_image and len(sketch_image) > 100)
         has_user_prompt = bool(prompt_text)
@@ -864,14 +916,17 @@ class AIImageService:
         # 模型文件: D:/sd-webui-forge/models/Lora/MoXinV1.safetensors
         STYLES = {
             "ink": {
+                # MoXin LoRA 调低到 0.55 — 0.8 太强会把所有画面吃成抽象泼墨
+                # 去掉了 "splash ink" 等会引发"墨花"的关键词
                 "positive": (
-                    "<lora:MoXinV1:0.8>, shukezouma, shuimobysim, "
+                    "<lora:MoXinV1:0.55>, shukezouma, shuimobysim, "
                     "traditional Chinese ink painting, sumi-e style, "
-                    "flowing ink, splash ink, dry brush, wet ink wash, "
+                    "subject clearly visible, recognizable form, "
+                    "dry brush, wet ink wash, soft gradient, "
                     "rice paper texture, generous white space, "
                     "calligraphic brushwork, monochrome, elegant minimal"
                 ),
-                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime, hyper detailed background, busy composition",
+                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime, hyper detailed background, busy composition, abstract splatter, random ink blobs, distorted",
             },
             "classical": {
                 "positive": "gongbi painting, meticulous detail, mineral colors, gold accent, silk scroll, elaborate",
