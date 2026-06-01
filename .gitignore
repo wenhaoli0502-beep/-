@@ -47,3 +47,6 @@ promo/
 
 # Temporary working files
 tmp/
+
+# Bundled models for distribution (only present when packing for release)
+external_models/

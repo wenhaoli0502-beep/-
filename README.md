@@ -32,15 +32,34 @@
 ## 快速开始
 
 ### 📋 前置条件
-- Python 3.9+
+- Python 3.10+（必须）
 - Node.js 18+
-- (可选) NVIDIA GPU（RTX 3060+ 推荐，用于本地 AI 生图）
+- NVIDIA GPU（RTX 3060+ 推荐，6GB+ VRAM）
+- 已安装 [SD WebUI Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge)
 
-### 🚀 启动步骤
+---
+
+### 🎁 接手安装（首次拿到完整压缩包时走这个）
+
+如果你**从网盘下载了 poem-prompt-full.zip**：
+
+1. **解压到 ASCII 路径**（如 `D:\poem-prompt\`，避免中文路径出问题）
+2. **安装 SD WebUI Forge**（如果还没装）：参考 https://github.com/lllyasviel/stable-diffusion-webui-forge
+3. **右键 `scripts\setup.ps1` → 用 PowerShell 运行**
+   - 自动装 npm 依赖、Python venv、拷模型到 SD WebUI、初始化数据库
+4. **双击根目录 `一键启动.bat`** → 等 SD 加载完（首次 ~3 分钟）
+5. 浏览器自动打开 http://127.0.0.1:5173
+
+> 如果 PowerShell 拒绝执行，先以管理员开 PowerShell 跑一次：
+> `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`
+
+---
+
+### 🚀 已经装好后的日常启动
 
 #### 1. 一键启动（推荐）
 项目根目录下有方便的启动脚本：
-- 双击 `一键启动.bat` - 一键同时启动前端和后端服务
+- 双击 `一键启动.bat` - 一键同时启动 SD WebUI、后端、前端
 
 #### 2. 手动启动（备选）
 
