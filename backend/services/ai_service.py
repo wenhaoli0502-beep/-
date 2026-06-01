@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import time
 from typing import Optional, Dict, Any
 
@@ -815,55 +816,43 @@ class AIImageService:
                 print(f"[SD] Chinese prompt has no recognized imagery, sending as-is: {prompt_text!r}")
 
         has_sketch = bool(sketch_image and len(sketch_image) > 100)
+        has_user_prompt = bool(prompt_text)
         chinese_model = self._is_chinese_model()
+        style_data = self._style_prompts(style, has_prompt=has_user_prompt)
 
-        style_data = self._style_prompts(style, has_prompt=bool(prompt_text))
+        # 智能判断：prompt 是否含人物意象（只算一次，正向/负向都用）
+        prompt_lower = prompt_text.lower()
+        has_people = any(kw in prompt_lower for kw in self.PEOPLE_KEYWORDS)
 
         # ── 构建正向提示词 ──
-        # 智能锚定：根据 prompt 是否含人物意象，选择不同的锚定语
-        prompt_lower_check = prompt_text.lower()
-        has_people_imagery_pos = any(kw in prompt_lower_check for kw in self.PEOPLE_KEYWORDS)
-        if has_people_imagery_pos:
-            # 有人物：锚定古风画作但不排除人物
+        if has_people:
             landscape_anchor = "traditional Chinese painting, classical scene"
         else:
-            # 无人物：强力锚定纯山水，避免 GuoFeng3 加人
             landscape_anchor = "Chinese landscape painting, no human, pure scenery, mountain water nature"
+
+        prompt_segment = f"{prompt_text}, " if has_user_prompt else ""
 
         if chinese_model:
             # 国风3 / 墨心 等专用模型：用简洁的中文绘画关键词
-            if has_user_prompt := bool(prompt_text):
-                positive = (
-                    f"{self.QUALITY_POSITIVE}, "
-                    f"{landscape_anchor}, "
-                    f"{prompt_text}, "
-                    f"{style_data['positive']}"
-                )
-            else:
-                positive = (
-                    f"{self.QUALITY_POSITIVE}, "
-                    f"{landscape_anchor}, "
-                    f"{style_data['positive']}"
-                )
+            positive = (
+                f"{self.QUALITY_POSITIVE}, "
+                f"{landscape_anchor}, "
+                f"{prompt_segment}"
+                f"{style_data['positive']}"
+            )
         else:
             # 通用 SD 模型：需要追加 Chinese painting 上下文
             context = "traditional Chinese ink painting, ancient Chinese art style"
-            if has_user_prompt := bool(prompt_text):
-                positive = (
-                    f"{self.QUALITY_POSITIVE}, "
-                    f"{prompt_text}, "
-                    f"{context}, "
-                    f"{style_data['positive']}"
-                )
-            else:
-                positive = (
-                    f"{self.QUALITY_POSITIVE}, "
-                    f"{context}, "
-                    f"{style_data['positive']}, "
-                    f"elegant composition, classical Chinese aesthetic"
-                )
+            tail = "" if has_user_prompt else ", elegant composition, classical Chinese aesthetic"
+            positive = (
+                f"{self.QUALITY_POSITIVE}, "
+                f"{prompt_segment}"
+                f"{context}, "
+                f"{style_data['positive']}"
+                f"{tail}"
+            )
 
-        # 图生图额外强调（草图转画面）
+        # 草图模式额外强调（线稿转画面）
         if has_sketch:
             positive += ", detailed lineart to painting, clean background"
 
@@ -873,19 +862,13 @@ class AIImageService:
         if base_neg:
             parts.append(base_neg)
 
-        # 智能判断：如果 prompt 没有人物意象，追加排除人物的负向
-        # （翻译后的英文关键词 + 用户原始 prompt 都查一遍）
-        prompt_lower = prompt_text.lower()
-        has_people_imagery = any(kw in prompt_lower for kw in self.PEOPLE_KEYWORDS)
-        if not has_people_imagery:
-            parts.append(self.NO_HUMAN_NEGATIVE)
-            print("[SD] No people imagery detected → suppressing human in negative")
-        else:
+        if has_people:
             print("[SD] People imagery detected → allowing humans in output")
+        else:
+            print("[SD] No people imagery detected → suppressing human in negative")
+            parts.append(self.NO_HUMAN_NEGATIVE)
 
-        negative = ", ".join(parts)
-
-        return {"positive": positive, "negative": negative}
+        return {"positive": positive, "negative": ", ".join(parts)}
 
     def _style_prompts(self, style: str, has_prompt: bool = False) -> Dict[str, str]:
         """返回各风格的 SD 提示词片段。
@@ -893,8 +876,6 @@ class AIImageService:
         针对国风3/墨心模型优化的简洁关键词。
         无用户 prompt 时注入随机古风场景。
         """
-        import random
-
         # ── 核心风格描述（无论用户是否有输入，都会追加）──
         # ink 预设引入 MoXin LoRA + 其专用触发词（shukezouma / shuimobysim）
         # 模型文件: D:/sd-webui-forge/models/Lora/MoXinV1.safetensors
