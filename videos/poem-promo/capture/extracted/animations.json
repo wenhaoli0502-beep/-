@@ -1,0 +1,89 @@
+{
+  "summary": {
+    "webAnimations": 1,
+    "cssDeclarations": 10,
+    "scrollTargets": 0,
+    "cdpAnimations": 3,
+    "canvases": 0
+  },
+  "namedAnimations": [
+    "bounce-2dc54a20"
+  ],
+  "scrollTriggeredElements": 0,
+  "representativeAnimations": [
+    {
+      "type": "CSSAnimation",
+      "playState": "running",
+      "animationName": "bounce-2dc54a20",
+      "targetSelector": "div.scroll-arrow",
+      "targetRect": {
+        "x": 948,
+        "y": 875.713623046875,
+        "width": 24,
+        "height": 32.71875,
+        "top": 875.713623046875,
+        "right": 972,
+        "bottom": 908.432373046875,
+        "left": 948
+      },
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(0px)",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.4,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(8px)",
+          "computedOffset": 0.4
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(0px)",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.6,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(4px)",
+          "computedOffset": 0.6
+        },
+        {
+          "offset": 0.8,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(0px)",
+          "computedOffset": 0.8
+        },
+        {
+          "offset": 1,
+          "easing": "ease",
+          "composite": "auto",
+          "transform": "translateY(0px)",
+          "computedOffset": 1
+        }
+      ],
+      "timing": {
+        "duration": 2000,
+        "delay": 0,
+        "iterations": null,
+        "easing": "linear",
+        "direction": "normal"
+      }
+    }
+  ]
+}

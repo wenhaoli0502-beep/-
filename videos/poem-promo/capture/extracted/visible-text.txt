@@ -1,0 +1,12 @@
+[h1] AI Poetry Painting
+[p] Start with a poem, a scene, or an emotion, and let AI help you visualize it before refining it in the studio
+[p] 向下滑动查看更多
+[h2] 精选诗画
+[p] 「明月松间照，清泉石上流」
+[p] —— 王维
+[p] 「春江潮水连海平，海上明月共潮生」
+[p] —— 张若虚
+[p] 「接天莲叶无穷碧，映日荷花别样红」
+[p] —— 杨万里
+[p] 「大漠孤烟直，长河落日圆」
+[p] —— 王维

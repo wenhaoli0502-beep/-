@@ -1,0 +1,909 @@
+"""
+AI Image Generation Service — Stable Diffusion WebUI
+
+Primary provider: local Stable Diffusion WebUI (free, no API costs)
+  - txt2img: text to ancient Chinese style painting
+  - img2img + ControlNet Scribble: sketch to ancient Chinese style painting
+  - img2img: uploaded image style transfer to ancient Chinese style
+
+Usage:
+  1. Install SD WebUI Forge (recommended) or AUTOMATIC1111
+  2. Launch with --api flag: webui.bat --api
+  3. Set SD_WEBUI_URL in .env (default: http://127.0.0.1:7860)
+  4. Load a good Chinese/ancient-style checkpoint + ControlNet scribble model
+"""
+
+import asyncio
+import base64
+import hashlib
+import io
+import json
+import os
+import time
+from typing import Optional, Dict, Any
+
+import requests
+from PIL import Image
+
+from services.poem_translator import contains_chinese, translate_imagery
+
+
+class AIImageService:
+    def __init__(self):
+        # ── SD WebUI 配置 ──
+        self.sd_webui_url = os.getenv("SD_WEBUI_URL", "http://127.0.0.1:7860").rstrip("/")
+        self.sd_webui_timeout = int(os.getenv("SD_WEBUI_TIMEOUT", "120"))
+
+        # 原生分辨率上限（超过此值才启用 hires fix）
+        # GuoFeng3.4 等 SD1.5 微调模型在 1024x1024 直出质量已经很好，无需 hires fix
+        self.sd_native_resolution = int(os.getenv("SD_NATIVE_RESOLUTION", "1024"))
+        self.enable_hires_fix = os.getenv("SD_ENABLE_HIRES_FIX", "true").lower() == "true"
+
+        # ── 模型路径（用户可在 SD WebUI 中安装后配置）──
+        self.controlnet_scribble_model = os.getenv(
+            "CONTROLNET_SCRIBBLE_MODEL",
+            "control_v11p_sd15_scribble [d4ba5898]"
+        )
+        self.controlnet_module = os.getenv("CONTROLNET_MODULE", "scribble_hed")
+
+        # ── 缓存 ──
+        self.cache: dict[str, dict] = {}
+        self.cache_size = 100
+
+        # ── 速率限制 ──
+        self.rate_limit: dict[str, dict] = {}
+        self.max_requests_per_minute = 30
+        self.max_requests_per_hour = 300
+
+        # ── 运行时检测 ──
+        self._sd_available: bool | None = None
+        self._sd_current_model: str = ""          # 当前加载的模型名称
+        self._sd_models: list[str] = []
+        self._sd_samplers: list[str] = []
+        self._sd_controlnet_available: bool | None = None
+        self._last_health_check: float = 0
+
+        # ── 模型列表（前端展示用）──
+        # 推荐模型（需在 SD WebUI 中安装）:
+        #   国风3 (GuoFeng3) — 通用中华古典美学，文生图最佳选择
+        #   墨心 (Moxin) — 水墨风格专用
+        #   2.5D 国风 — 工笔写实融合风格
+        self.models = {
+            "sd_webui": {
+                "sd-txt2img": {
+                    "name": "SD 文生图",
+                    "description": "Stable Diffusion 文生图。推荐搭配「国风3」或「墨心」模型。",
+                    "quality_levels": ["standard", "high"],
+                    "default_quality": "high",
+                    "max_size": "2048x2048",
+                    "type": "text-to-image",
+                },
+                "sd-img2img": {
+                    "name": "SD 图生图",
+                    "description": "图片风格转换为古风绘画。推荐搭配「国风3」模型。",
+                    "quality_levels": ["standard"],
+                    "default_quality": "standard",
+                    "max_size": "2048x2048",
+                    "type": "image-to-image",
+                },
+                "sd-controlnet-scribble": {
+                    "name": "ControlNet 草图生图",
+                    "description": "手绘草图精准转古风画作，基于 ControlNet Scribble。推荐搭配「墨心」模型。",
+                    "quality_levels": ["standard"],
+                    "default_quality": "standard",
+                    "max_size": "1024x1024",
+                    "type": "sketch-to-image",
+                },
+            }
+        }
+
+    # ═══════════════════════════════════════════════════════════════
+    # 主入口
+    # ═══════════════════════════════════════════════════════════════
+
+    async def generate_ancient_style_image(
+        self,
+        sketch_image: Optional[str],
+        prompt: str,
+        style: str = "ink",
+        negative_prompt: Optional[str] = None,
+        params: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """生成古风图片。
+
+        Args:
+            sketch_image: base64 编码的草图/上传图片（可选）
+            prompt: 用户文本提示词
+            style: 风格标识 (ink / classical / modern / abstract)
+            negative_prompt: 负向提示词（可选）
+            params: 额外参数（resolution, steps, cfg, denoising, work_mode, quality）
+
+        Returns:
+            {"success": True/False, "image": "base64...", "provider": "sd_webui", ...}
+        """
+        # ── 缓存检查 ──
+        cache_key = self._cache_key(sketch_image or "", prompt, style, params)
+        if cache_key in self.cache:
+            print(f"[SD] Cache hit: {cache_key[:16]}...")
+            result = self.cache[cache_key]
+            del self.cache[cache_key]
+            self.cache[cache_key] = result
+            return result
+
+        # ── 服务可用性检查 ──
+        sd_ready = await self._ensure_sd_webui_available()
+        if not sd_ready:
+            return {
+                "success": False,
+                "error": (
+                    "Stable Diffusion WebUI 未运行。请启动 SD WebUI 后再试。\n"
+                    f"预期地址: {self.sd_webui_url}\n"
+                    "启动命令: webui.bat --api   或   webui.sh --api\n"
+                    "首次使用请运行: scripts/install_sd_webui.ps1"
+                ),
+                "params": params or {},
+            }
+
+        # ── 构建提示词 ──
+        prompt_data = self._compose_prompt(sketch_image, prompt, style, negative_prompt)
+        full_prompt = prompt_data["positive"]
+        full_negative = prompt_data["negative"]
+
+        # ── 解析参数 ──
+        params = params or {}
+        work_mode = params.get("work_mode", "text")
+        steps = int(params.get("steps", 30))
+        cfg = float(params.get("cfg", 7.5))
+        denoising = float(params.get("denoising", 0.75))
+        quality = params.get("quality", "high")
+        resolution = self._parse_resolution(params.get("resolution", "1024x1024"))
+
+        # 高质量模式 → 更多步数
+        if quality == "high":
+            steps = max(steps, 30)
+
+        has_image = bool(sketch_image and len(sketch_image) > 100)
+
+        try:
+            # ── 模式 1: 草图生图 → ControlNet Scribble（ControlNet 不可用时降级为 img2img）──
+            if has_image and work_mode == "drawing":
+                fallback_warning = None
+                if self._sd_controlnet_available:
+                    try:
+                        result = await self._sd_controlnet_generate(
+                            sketch_image, full_prompt, full_negative,
+                            style, steps, cfg, resolution
+                        )
+                        self._store_in_cache(cache_key, result)
+                        return result
+                    except Exception as cn_err:
+                        print(f"[SD] ControlNet failed ({cn_err}), falling back to img2img")
+                        fallback_warning = f"ControlNet 调用失败 ({cn_err})，已切换为 img2img 模式"
+                else:
+                    fallback_warning = "ControlNet 未安装，已使用 img2img 模式（草图控制较弱）"
+                # ControlNet 不可用或失败 → img2img 降级（低降噪保留草图构图）
+                result = await self._sd_img2img_generate(
+                    sketch_image, full_prompt, full_negative,
+                    style, steps, cfg, 0.55, resolution
+                )
+                result["warning"] = fallback_warning
+                self._store_in_cache(cache_key, result)
+                return result
+
+            # ── 模式 2: 上传图片 → img2img 风格迁移 ──
+            elif has_image and work_mode == "upload":
+                result = await self._sd_img2img_generate(
+                    sketch_image, full_prompt, full_negative,
+                    style, steps, cfg, denoising, resolution
+                )
+                self._store_in_cache(cache_key, result)
+                return result
+
+            # ── 模式 3: 纯文本 → txt2img ──
+            else:
+                result = await self._sd_txt2img_generate(
+                    full_prompt, full_negative, style, steps, cfg, resolution
+                )
+                self._store_in_cache(cache_key, result)
+                return result
+
+        except requests.exceptions.ConnectionError:
+            self._sd_available = False
+            return {
+                "success": False,
+                "error": f"无法连接 SD WebUI ({self.sd_webui_url})，请确认服务已启动",
+                "params": params,
+            }
+        except requests.exceptions.Timeout:
+            return {
+                "success": False,
+                "error": f"SD WebUI 响应超时 ({self.sd_webui_timeout}s)，请尝试降低分辨率或步数",
+                "params": params,
+            }
+        except Exception as e:
+            print(f"[SD] Generation error: {e}")
+            return {
+                "success": False,
+                "error": f"生成失败: {str(e)}",
+                "params": params,
+            }
+
+    # ═══════════════════════════════════════════════════════════════
+    # SD WebUI — txt2img（文生图）
+    # ═══════════════════════════════════════════════════════════════
+
+    async def _sd_txt2img_generate(
+        self, prompt: str, negative_prompt: str, style: str,
+        steps: int, cfg: float, resolution: tuple[int, int]
+    ) -> Dict[str, Any]:
+        """调用 SD WebUI txt2img API，高分辨率自动启用 hires fix。"""
+        width, height = resolution
+        max_native = max(width, height)
+        use_hires = self.enable_hires_fix and max_native > self.sd_native_resolution
+
+        payload = {
+            "prompt": prompt,
+            "negative_prompt": negative_prompt,
+            "steps": steps,
+            "cfg_scale": cfg,
+            "width": width,
+            "height": height,
+            "sampler_name": "DPM++ 2M Karras",
+            "batch_size": 1,
+            "n_iter": 1,
+            "seed": -1,
+        }
+
+        if use_hires:
+            # 计算放大倍数使得至少一边接近原始分辨率
+            upscale = max_native / self.sd_native_resolution
+            payload["enable_hr"] = True
+            payload["hr_scale"] = round(upscale, 1)
+            payload["hr_upscaler"] = "R-ESRGAN 4x+ Anime6B"
+            payload["hr_second_pass_steps"] = max(10, steps // 3)
+            payload["denoising_strength"] = 0.45
+            # SD WebUI Forge 必需的额外字段，缺失会引发
+            # TypeError: argument of type 'NoneType' is not iterable
+            payload["hr_sampler_name"] = "DPM++ 2M Karras"
+            payload["hr_prompt"] = ""
+            payload["hr_negative_prompt"] = ""
+            print(f"[SD] txt2img hires fix: {width}x{height}, upscale={upscale:.1f}x")
+
+        print(f"[SD] txt2img: {width}x{height}, steps={steps}, cfg={cfg}")
+        response = await self._sd_api_post("/sdapi/v1/txt2img", payload)
+        return self._parse_sd_response(response, "txt2img")
+
+    # ═══════════════════════════════════════════════════════════════
+    # SD WebUI — img2img（图生图 / 风格迁移）
+    # ═══════════════════════════════════════════════════════════════
+
+    async def _sd_img2img_generate(
+        self, image_data: str, prompt: str, negative_prompt: str,
+        style: str, steps: int, cfg: float, denoising: float,
+        resolution: tuple[int, int]
+    ) -> Dict[str, Any]:
+        """调用 SD WebUI img2img API 进行风格迁移。"""
+        init_b64 = self._clean_base64(image_data)
+
+        # 预处理：统一尺寸以提高质量
+        init_b64 = self._resize_base64_image(init_b64, max_size=1024)
+
+        # 按上传图的实际比例调整输出尺寸（避免拉伸变形）
+        width, height = self._fit_resolution_to_image(init_b64, resolution)
+
+        payload = {
+            "init_images": [init_b64],
+            "prompt": prompt,
+            "negative_prompt": negative_prompt,
+            "steps": steps,
+            "cfg_scale": cfg,
+            "width": width,
+            "height": height,
+            "denoising_strength": denoising,
+            "sampler_name": "DPM++ 2M Karras",
+            "batch_size": 1,
+            "n_iter": 1,
+            "seed": -1,
+            "resize_mode": 2,  # Resize and fill：保留比例不拉伸
+        }
+
+        print(f"[SD] img2img: {width}x{height}, denoising={denoising}")
+        response = await self._sd_api_post("/sdapi/v1/img2img", payload)
+        return self._parse_sd_response(response, "img2img")
+
+    # ═══════════════════════════════════════════════════════════════
+    # SD WebUI — ControlNet Scribble（草图生图）
+    # ═══════════════════════════════════════════════════════════════
+
+    async def _sd_controlnet_generate(
+        self, sketch_data: str, prompt: str, negative_prompt: str,
+        style: str, steps: int, cfg: float, resolution: tuple[int, int]
+    ) -> Dict[str, Any]:
+        """调用 SD WebUI txt2img + ControlNet Scribble 进行草图生图。
+
+        使用 txt2img 端点（而非 img2img）：ControlNet 仅通过草图引导结构，
+        文字提示词完全控制画面风格与内容，避免草图颜色/色调"渗入"结果。
+        """
+        sketch_b64 = self._clean_base64(sketch_data)
+
+        # 预处理草图：增强线条，去除背景噪点
+        sketch_b64 = self._preprocess_sketch_for_controlnet(sketch_b64)
+
+        width, height = resolution
+
+        # ControlNet 配置
+        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.90"))
+        cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.85"))
+
+        controlnet_args = [{
+            "input_image": sketch_b64,
+            "module": self.controlnet_module,
+            "model": self.controlnet_scribble_model,
+            "weight": cn_weight,
+            "guidance_start": 0.0,
+            "guidance_end": cn_guidance_end,
+            "resize_mode": 1,
+            "pixel_perfect": True,
+        }]
+
+        # 使用 txt2img 端点：草图只通过 ControlNet 影响结构，不作为 init_image
+        payload = {
+            "prompt": prompt,
+            "negative_prompt": negative_prompt,
+            "steps": steps,
+            "cfg_scale": cfg,
+            "width": width,
+            "height": height,
+            "sampler_name": "DPM++ 2M Karras",
+            "batch_size": 1,
+            "n_iter": 1,
+            "seed": -1,
+            "alwayson_scripts": {
+                "controlnet": {"args": controlnet_args}
+            },
+        }
+
+        # 高分辨率启用 hires fix
+        max_native = max(width, height)
+        if self.enable_hires_fix and max_native > self.sd_native_resolution:
+            upscale = max_native / self.sd_native_resolution
+            payload["enable_hr"] = True
+            payload["hr_scale"] = round(upscale, 1)
+            payload["hr_upscaler"] = "R-ESRGAN 4x+ Anime6B"
+            payload["hr_second_pass_steps"] = max(8, steps // 4)
+            payload["denoising_strength"] = 0.45
+            payload["hr_sampler_name"] = "DPM++ 2M Karras"
+            payload["hr_prompt"] = ""
+            payload["hr_negative_prompt"] = ""
+
+        print(f"[SD] ControlNet scribble (txt2img): {width}x{height}, weight={cn_weight}")
+        response = await self._sd_api_post("/sdapi/v1/txt2img", payload)
+
+        result = self._parse_sd_response(response, "controlnet-scribble")
+        result["params"] = result.get("params", {})
+        result["params"]["controlnet_model"] = self.controlnet_scribble_model
+        return result
+
+    # ═══════════════════════════════════════════════════════════════
+    # SD WebUI — 健康检查 & 能力探测
+    # ═══════════════════════════════════════════════════════════════
+
+    async def _ensure_sd_webui_available(self) -> bool:
+        """确保 SD WebUI 可用（带缓存，每 30 秒最多检测一次）。"""
+        now = time.time()
+        if self._sd_available is not None and (now - self._last_health_check) < 30:
+            return self._sd_available
+
+        try:
+            # 检查 /sdapi/v1/samplers 作为健康探针
+            resp = await asyncio.to_thread(
+                requests.get,
+                f"{self.sd_webui_url}/sdapi/v1/samplers",
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                self._sd_available = True
+                self._sd_samplers = [s["name"] for s in resp.json()]
+                self._last_health_check = now
+                # 探测当前加载的模型
+                await self._detect_model()
+                # 探测 ControlNet 是否可用
+                await self._check_controlnet()
+                print(f"[SD] WebUI available: model={self._sd_current_model}, samplers={len(self._sd_samplers)}")
+                return True
+        except Exception as e:
+            print(f"[SD] Health check failed: {e}")
+
+        self._sd_available = False
+        self._last_health_check = now
+        return False
+
+    async def _detect_model(self):
+        """探测 SD WebUI 当前加载的模型名称。"""
+        try:
+            # /sdapi/v1/options 返回当前配置，包含正在使用的模型名
+            resp = await asyncio.to_thread(
+                requests.get,
+                f"{self.sd_webui_url}/sdapi/v1/options",
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                model_title = data.get("sd_model_checkpoint", "")
+                self._sd_current_model = model_title
+                if model_title:
+                    model_lower = model_title.lower()
+                    if any(kw in model_lower for kw in [
+                        "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
+                        "chinese", "gufeng", "古风", "2.5d"
+                    ]):
+                        print(f"[SD] [OK] 古风模型已加载: {model_title}")
+                    else:
+                        print(f"[SD] [WARN] 未检测到古风专用模型，当前: {model_title}")
+                        print(f"[SD] [WARN] 建议: 安装国风3 (GuoFeng3) 或 墨心 (Moxin)")
+        except Exception as e:
+            print(f"[SD] Model detection failed: {e}")
+
+    async def _check_controlnet(self):
+        """检测 ControlNet 扩展是否已安装，并自动选择最佳 scribble 模型。
+
+        关键修复：过滤掉 None/空字符串。Forge 内置 ControlNet UI 即便没装任何模型，
+        /controlnet/model_list 也会返回 [None]，长度为 1 但实际不可用。
+        """
+        if self._sd_controlnet_available is not None:
+            return self._sd_controlnet_available
+        try:
+            resp = await asyncio.to_thread(
+                requests.get,
+                f"{self.sd_webui_url}/controlnet/model_list",
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                raw_models = resp.json().get("model_list", [])
+                # 过滤掉 None / 空串 / "None" 字符串 — 这些是 Forge 的占位
+                valid_models = [
+                    m for m in raw_models
+                    if m and isinstance(m, str) and m.lower() not in ("none", "")
+                ]
+                self._sd_controlnet_available = len(valid_models) > 0
+                print(
+                    f"[SD] ControlNet: {'available' if self._sd_controlnet_available else 'no usable models'} "
+                    f"(raw={len(raw_models)}, valid={len(valid_models)})"
+                )
+                if self._sd_controlnet_available:
+                    # 自动匹配最佳 scribble 模型（忽略版本哈希）
+                    configured = self.controlnet_scribble_model.lower().split(" [")[0]
+                    chosen = None
+                    for m in valid_models:
+                        if configured in m.lower() or "scribble" in m.lower():
+                            chosen = m
+                            break
+                    # 没匹配到 scribble，但有其它模型 — 仍然不能用 scribble 路径
+                    if chosen:
+                        self.controlnet_scribble_model = chosen
+                        print(f"[SD] ControlNet scribble model: {chosen}")
+                    else:
+                        # 有 ControlNet 模型但没有 scribble 类的 → 关掉草图模式
+                        print(
+                            f"[SD] No scribble-type ControlNet model among {valid_models}, "
+                            "drawing mode will fall back to img2img"
+                        )
+                        self._sd_controlnet_available = False
+                return
+        except Exception as e:
+            print(f"[SD] ControlNet check failed: {e}")
+        self._sd_controlnet_available = False
+
+    # ═══════════════════════════════════════════════════════════════
+    # 公共查询方法
+    # ═══════════════════════════════════════════════════════════════
+
+    @property
+    def service_providers(self) -> list:
+        """返回服务提供商列表（当前只有 sd_webui，无论是否就绪都返回，前端可据此引导启动）。"""
+        return ["sd_webui"]
+
+    def get_service_status(self) -> Dict[str, Any]:
+        """返回服务状态（供前端 /api/ai/config 调用）。"""
+        if self._sd_available:
+            model_info = self._sd_current_model or "未知模型"
+            # 检查是否为古风专用模型
+            is_chinese_model = any(kw in (self._sd_current_model or "").lower() for kw in [
+                "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
+                "chinese", "gufeng", "古风", "2.5d"
+            ])
+            if is_chinese_model:
+                reason = f"古风模型已就绪: {model_info}"
+            else:
+                reason = f"SD WebUI 运行中 ({self.sd_webui_url})，当前模型: {model_info}。⚠️ 建议安装国风3/墨心模型以获得最佳古风效果。"
+            return {
+                "available": True,
+                "reason": reason,
+                "current_model": self._sd_current_model,
+            }
+        else:
+            return {
+                "available": False,
+                "reason": (
+                    f"SD WebUI 未运行 ({self.sd_webui_url})。"
+                    "请启动 SD WebUI (webui.bat --api)"
+                ),
+            }
+
+    def get_available_models(self) -> Dict[str, Any]:
+        """返回可用模型列表（供前端展示）。"""
+        return self.models
+
+    def check_rate_limit(self, ip_address: str) -> bool:
+        """检查 IP 速率限制。"""
+        now = time.time()
+        if ip_address not in self.rate_limit:
+            self.rate_limit[ip_address] = {"requests": [], "last_cleanup": now}
+
+        self._cleanup_rate_limit(ip_address, now)
+
+        minute_requests = [
+            t for t in self.rate_limit[ip_address]["requests"]
+            if now - t < 60
+        ]
+        if len(minute_requests) >= self.max_requests_per_minute:
+            print(f"[SD] Rate limit: {ip_address} exceeded minute limit")
+            return False
+
+        hour_requests = [
+            t for t in self.rate_limit[ip_address]["requests"]
+            if now - t < 3600
+        ]
+        if len(hour_requests) >= self.max_requests_per_hour:
+            print(f"[SD] Rate limit: {ip_address} exceeded hour limit")
+            return False
+
+        self.rate_limit[ip_address]["requests"].append(now)
+        return True
+
+    # ═══════════════════════════════════════════════════════════════
+    # 内部辅助
+    # ═══════════════════════════════════════════════════════════════
+
+    async def _sd_api_post(self, endpoint: str, payload: dict) -> dict:
+        """向 SD WebUI API 发送 POST 请求。"""
+        url = f"{self.sd_webui_url}{endpoint}"
+        response = await asyncio.to_thread(
+            requests.post,
+            url,
+            json=payload,
+            timeout=self.sd_webui_timeout,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    def _parse_sd_response(self, response: dict, mode: str) -> Dict[str, Any]:
+        """解析 SD WebUI 的标准响应（包含 base64 图片）。"""
+        images = response.get("images", [])
+        if not images:
+            raise RuntimeError("SD WebUI 未返回图片")
+
+        # SD WebUI 返回的图片已经是 base64 编码
+        image_b64 = images[0]
+
+        # 提取 seed（SD WebUI 在 info 字段中返回 JSON 字符串）
+        seed = None
+        info_raw = response.get("info", "")
+        try:
+            info = json.loads(info_raw)
+            if isinstance(info, dict):
+                seed = info.get("seed")
+        except (json.JSONDecodeError, TypeError):
+            # info 可能是纯文本或其他格式，忽略解析错误
+            print(f"[SD] Could not parse seed from info field: {repr(info_raw[:100])}")
+
+        result: Dict[str, Any] = {
+            "success": True,
+            "images": images,
+            "image": image_b64,
+            "provider": "sd_webui",
+            "model": f"sd-{mode}",
+            "seed": seed,
+            "params": {
+                "mode": mode,
+                "model": f"sd-{mode}",
+                "seed": seed,
+            },
+        }
+
+        # 在顶层也暴露 seed 方便前端展示
+        if seed is not None:
+            result["seed"] = seed
+
+        return result
+
+    def _cache_key(self, sketch: str, prompt: str, style: str,
+                   params: Optional[Dict[str, Any]]) -> str:
+        raw = f"{sketch[:100] if sketch else ''}{prompt}{style}{str(params)}"
+        return hashlib.md5(raw.encode()).hexdigest()
+
+    def _store_in_cache(self, cache_key: str, result: Dict[str, Any]):
+        if len(self.cache) >= self.cache_size:
+            oldest = next(iter(self.cache))
+            del self.cache[oldest]
+        self.cache[cache_key] = result
+
+    def _cleanup_rate_limit(self, ip: str, now: float):
+        self.rate_limit[ip]["requests"] = [
+            t for t in self.rate_limit[ip]["requests"]
+            if now - t < 3600
+        ]
+
+    # ═══════════════════════════════════════════════════════════════
+    # 图片预处理
+    # ═══════════════════════════════════════════════════════════════
+
+    @staticmethod
+    def _clean_base64(data: str) -> str:
+        """移除 data URI 前缀，保留纯 base64。"""
+        if data.startswith("data:"):
+            # data:image/png;base64,iVBOR...
+            return data.split(",", 1)[1] if "," in data else data
+        return data
+
+    @staticmethod
+    def _resize_base64_image(b64: str, max_size: int = 1024) -> str:
+        """将 base64 图片缩放到 max_size 以内，返回 base64。"""
+        try:
+            img_data = base64.b64decode(b64)
+            img = Image.open(io.BytesIO(img_data)).convert("RGB")
+            w, h = img.size
+            if w > max_size or h > max_size:
+                ratio = min(max_size / w, max_size / h)
+                new_size = (int(w * ratio), int(h * ratio))
+                img = img.resize(new_size, Image.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            return base64.b64encode(buf.getvalue()).decode("utf-8")
+        except Exception:
+            return b64
+
+    @staticmethod
+    def _preprocess_sketch_for_controlnet(b64: str) -> str:
+        """预处理草图以提升 ControlNet Scribble 效果。
+
+        步骤:
+        1. 缩放到 ≤1024
+        2. 转灰度并对比度增强
+        3. 自动检测背景：若是白底黑线（用户在白画布上画黑线），反相为黑底白线
+           （ControlNet scribble 的 preprocessor 通常需要黑底白线）
+        """
+        try:
+            from PIL import ImageFilter, ImageOps
+
+            img_data = base64.b64decode(b64)
+            img = Image.open(io.BytesIO(img_data)).convert("RGB")
+
+            # 缩放到合理尺寸
+            w, h = img.size
+            if w > 1024 or h > 1024:
+                ratio = min(1024 / w, 1024 / h)
+                img = img.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
+
+            # 转灰度并去噪
+            gray = img.convert("L")
+            gray = gray.filter(ImageFilter.GaussianBlur(radius=0.5))
+            gray = ImageOps.autocontrast(gray, cutoff=2)
+
+            # 检测背景：采样四角 + 中心计算平均亮度
+            pw, ph = gray.size
+            samples = [
+                gray.getpixel((0, 0)),
+                gray.getpixel((pw - 1, 0)),
+                gray.getpixel((0, ph - 1)),
+                gray.getpixel((pw - 1, ph - 1)),
+                gray.getpixel((pw // 2, ph // 2)),
+            ]
+            avg_corner = sum(samples[:4]) / 4
+            # 四角平均亮度 > 200 → 白底，需要反相为黑底白线
+            if avg_corner > 200:
+                gray = ImageOps.invert(gray)
+
+            processed = gray.convert("RGB")
+            buf = io.BytesIO()
+            processed.save(buf, format="PNG")
+            return base64.b64encode(buf.getvalue()).decode("utf-8")
+        except Exception:
+            return b64
+
+    @staticmethod
+    def _parse_resolution(res_str: str) -> tuple[int, int]:
+        """解析分辨率字符串 "1024x1024" → (1024, 1024)。"""
+        try:
+            w, h = res_str.split("x")
+            return int(w), int(h)
+        except Exception:
+            return 1024, 1024
+
+    @staticmethod
+    def _fit_resolution_to_image(
+        b64: str, target: tuple[int, int], step: int = 64
+    ) -> tuple[int, int]:
+        """根据输入图比例调整目标分辨率，避免 img2img 拉伸变形。
+
+        保持目标分辨率的总像素量大致不变，但宽高比与输入图一致。
+        输出尺寸对齐到 step 的倍数（SD 要求 8 的倍数，64 更稳）。
+        """
+        try:
+            img = Image.open(io.BytesIO(base64.b64decode(b64)))
+            sw, sh = img.size
+            if sw <= 0 or sh <= 0:
+                return target
+            tw, th = target
+            target_area = tw * th
+            ratio = sw / sh
+            new_h = int((target_area / ratio) ** 0.5)
+            new_w = int(new_h * ratio)
+            new_w = max(step, (new_w // step) * step)
+            new_h = max(step, (new_h // step) * step)
+            return new_w, new_h
+        except Exception:
+            return target
+
+    # ═══════════════════════════════════════════════════════════════
+    # 提示词构建 v2.2 — 针对国风3 / 墨心 等古风模型优化
+    # ═══════════════════════════════════════════════════════════════
+
+    # 通用正向质量标签
+    QUALITY_POSITIVE = "masterpiece, best quality, ultra detailed"
+
+    # 通用负向提示词
+    QUALITY_NEGATIVE = (
+        "low quality, worst quality, blurry, bad anatomy, "
+        "bad hands, extra fingers, missing fingers, fused fingers, "
+        "disfigured, deformed, ugly, watermark, text, signature, "
+        "jpeg artifacts, lowres"
+    )
+
+    # 检测是否为古风专用模型
+    def _is_chinese_model(self) -> bool:
+        m = (self._sd_current_model or "").lower()
+        return any(kw in m for kw in [
+            "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
+            "chinese", "gufeng", "古风", "2.5d", "ancient"
+        ])
+
+    def _compose_prompt(
+        self, sketch_image: Optional[str], prompt: str, style: str,
+        negative_prompt: Optional[str] = None
+    ) -> Dict[str, str]:
+        """构建 SD 正/负向提示词 v2.3。
+
+        策略：
+        - 中文 prompt → 自动翻译成英文意象关键词（CLIP encoder 不懂中文）
+        - 古风模型（国风3/墨心等）：使用模型原生 trigger word + 简洁描述
+        - 非古风模型：追加 Chinese painting 相关描述作为补偿
+        """
+        prompt_text = prompt.strip() if prompt else ""
+
+        # 中文 → 英文意象翻译（关键修复：SD 的 CLIP encoder 不理解中文）
+        if prompt_text and contains_chinese(prompt_text):
+            translated, untranslated = translate_imagery(prompt_text)
+            if translated:
+                print(f"[SD] Translated Chinese prompt: {prompt_text!r} → {translated!r}")
+                if untranslated:
+                    print(f"[SD] Unmapped chars (kept as-is, may be ignored by CLIP): {untranslated}")
+                prompt_text = translated
+            else:
+                print(f"[SD] Chinese prompt has no recognized imagery, sending as-is: {prompt_text!r}")
+
+        has_sketch = bool(sketch_image and len(sketch_image) > 100)
+        chinese_model = self._is_chinese_model()
+
+        style_data = self._style_prompts(style, has_prompt=bool(prompt_text))
+
+        # ── 构建正向提示词 ──
+        if chinese_model:
+            # 国风3 / 墨心 等专用模型：用简洁的中文绘画关键词
+            if has_user_prompt := bool(prompt_text):
+                positive = (
+                    f"{self.QUALITY_POSITIVE}, "
+                    f"{prompt_text}, "
+                    f"{style_data['positive']}"
+                )
+            else:
+                positive = (
+                    f"{self.QUALITY_POSITIVE}, "
+                    f"{style_data['positive']}"
+                )
+        else:
+            # 通用 SD 模型：需要追加 Chinese painting 上下文
+            context = "traditional Chinese ink painting, ancient Chinese art style"
+            if has_user_prompt := bool(prompt_text):
+                positive = (
+                    f"{self.QUALITY_POSITIVE}, "
+                    f"{prompt_text}, "
+                    f"{context}, "
+                    f"{style_data['positive']}"
+                )
+            else:
+                positive = (
+                    f"{self.QUALITY_POSITIVE}, "
+                    f"{context}, "
+                    f"{style_data['positive']}, "
+                    f"elegant composition, classical Chinese aesthetic"
+                )
+
+        # 图生图额外强调（草图转画面）
+        if has_sketch:
+            positive += ", detailed lineart to painting, clean background"
+
+        # ── 构建负向提示词 ──
+        base_neg = negative_prompt.strip() if negative_prompt else style_data.get("negative", "")
+        parts = [self.QUALITY_NEGATIVE]
+        if base_neg:
+            parts.append(base_neg)
+        negative = ", ".join(parts)
+
+        return {"positive": positive, "negative": negative}
+
+    def _style_prompts(self, style: str, has_prompt: bool = False) -> Dict[str, str]:
+        """返回各风格的 SD 提示词片段。
+
+        针对国风3/墨心模型优化的简洁关键词。
+        无用户 prompt 时注入随机古风场景。
+        """
+        import random
+
+        # ── 核心风格描述（无论用户是否有输入，都会追加）──
+        STYLES = {
+            "ink": {
+                "positive": "ink wash painting, shuimo, black ink, white space, misty, elegant",
+                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime",
+            },
+            "classical": {
+                "positive": "gongbi painting, meticulous detail, mineral colors, gold accent, silk scroll, elaborate",
+                "negative": "loose sketch, minimal, abstract, western art, cartoon, anime, rough",
+            },
+            "modern": {
+                "positive": "contemporary illustration, clean composition, elegant palette, Chinese aesthetic",
+                "negative": "old-fashioned, photorealistic photo, cartoon, anime, 3D render, grunge",
+            },
+            "abstract": {
+                "positive": "abstract ink art, flowing washes, atmospheric, zen, dreamlike, poetic",
+                "negative": "realistic, figurative, photographic, crowded, rigid geometry",
+            },
+        }
+
+        if has_prompt:
+            return STYLES.get(style, STYLES["ink"])
+
+        # ── 无用户输入：随机注入古风场景 ──
+        SCENES = {
+            "ink": [
+                "misty mountains, winding river, solitary boat, pine trees, pavilion by waterfall",
+                "bamboo in fog, stone bridge, crane by pond, temple on distant hill",
+                "plum blossoms on branch, full moon over lake, snowy peaks, scholar figure",
+            ],
+            "classical": [
+                "palace with flying eaves, peony garden, maidens in silk robes, golden sunset",
+                "mountain river scroll, travelers on horse crossing bridge, sea of clouds",
+                "celestial palace above clouds, phoenix, golden light, auspicious",
+            ],
+            "modern": [
+                "ink elements in white space, red seal stamp, minimalist, gradient background",
+                "traditional motifs as graphic design, bold calligraphy, pastel tones",
+            ],
+            "abstract": [
+                "ink dissolving into birds, void forming mountains, zen calm",
+                "layered translucent color fields, dreamlike landscape, poetic emptiness",
+            ],
+        }
+
+        base = STYLES.get(style, STYLES["ink"])
+        scenes = SCENES.get(style, SCENES["ink"])
+        scene = random.choice(scenes)
+
+        return {
+            "positive": f"{base['positive']}, {scene}",
+            "negative": base["negative"],
+        }
+
+
+# ── 单例 ──
+ai_service = AIImageService()

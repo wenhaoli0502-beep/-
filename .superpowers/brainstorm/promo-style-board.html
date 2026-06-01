@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>诗词绘画助手宣传片风格方向</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      color: #f8efe2;
+      background:
+        radial-gradient(circle at 22% 16%, rgba(225, 177, 96, 0.24), transparent 28%),
+        radial-gradient(circle at 78% 24%, rgba(93, 156, 180, 0.22), transparent 30%),
+        linear-gradient(135deg, #101010 0%, #1b1714 46%, #2b241b 100%);
+      padding: 48px;
+    }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto 32px;
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: end;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 42px;
+      line-height: 1.15;
+      font-family: "SimSun", "Songti SC", serif;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 12px 0 0;
+      max-width: 720px;
+      color: rgba(248, 239, 226, 0.74);
+      line-height: 1.8;
+      font-size: 15px;
+    }
+
+    .pill {
+      flex: 0 0 auto;
+      border: 1px solid rgba(232, 195, 126, 0.28);
+      color: #e8c37e;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.22);
+      font-size: 13px;
+    }
+
+    .grid {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      position: relative;
+      overflow: hidden;
+      min-height: 620px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.34);
+    }
+
+    .poster {
+      height: 360px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .poster::before,
+    .poster::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .a .poster {
+      background:
+        linear-gradient(110deg, rgba(16, 18, 22, 0.2), rgba(21, 14, 8, 0.92)),
+        url("../../src/assets/images/bgc2.jpg") center/cover;
+    }
+
+    .a .poster::before {
+      background:
+        radial-gradient(circle at 62% 36%, rgba(255, 221, 148, 0.42), transparent 20%),
+        linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.58) 100%);
+    }
+
+    .b .poster {
+      background:
+        linear-gradient(145deg, rgba(10, 15, 18, 0.18), rgba(6, 8, 12, 0.9)),
+        url("../../src/assets/images/bgcvideo.mp4");
+    }
+
+    .b .poster {
+      background:
+        radial-gradient(circle at 46% 24%, rgba(121, 202, 220, 0.32), transparent 28%),
+        linear-gradient(135deg, #071013 0%, #20252a 54%, #15100c 100%);
+    }
+
+    .b .poster::before {
+      background-image:
+        linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.8), transparent);
+    }
+
+    .c .poster {
+      background:
+        linear-gradient(180deg, rgba(19, 12, 10, 0.1), rgba(9, 7, 7, 0.88)),
+        url("../../src/assets/images/bgc4.jpg") center/cover;
+    }
+
+    .c .poster::before {
+      background:
+        radial-gradient(circle at 50% 34%, rgba(246, 210, 140, 0.28), transparent 26%),
+        linear-gradient(90deg, rgba(0,0,0,0.52), transparent 42%, rgba(0,0,0,0.58));
+    }
+
+    .film-frame {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 26px;
+      padding: 18px;
+      border-left: 2px solid rgba(232, 195, 126, 0.8);
+      background: linear-gradient(90deg, rgba(0,0,0,0.46), transparent);
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #e8c37e;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: "SimSun", "Songti SC", serif;
+      font-size: 30px;
+      line-height: 1.18;
+    }
+
+    .body {
+      padding: 24px;
+    }
+
+    .body p {
+      margin: 0 0 18px;
+      color: rgba(248, 239, 226, 0.72);
+      line-height: 1.75;
+      font-size: 14px;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tags span {
+      border: 1px solid rgba(248, 239, 226, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: rgba(248, 239, 226, 0.82);
+      font-size: 12px;
+    }
+
+    .beats {
+      margin: 0;
+      padding-left: 18px;
+      color: rgba(248, 239, 226, 0.76);
+      line-height: 1.85;
+      font-size: 13px;
+    }
+
+    .recommend {
+      margin-top: 18px;
+      padding: 12px;
+      color: #271a0d;
+      background: linear-gradient(135deg, #e8c37e, #fff1c6);
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    @media (max-width: 960px) {
+      body { padding: 28px; }
+      header { display: block; }
+      .pill { display: inline-block; margin-top: 18px; }
+      .grid { grid-template-columns: 1fr; }
+      .card { min-height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>横屏宣传片风格方向</h1>
+      <p class="subtitle">目标规格：16:9，约 35 秒。下面三种都能做到高级、丝滑、电影感，区别在于“诗意”“科技”“爆发力”的占比。</p>
+    </div>
+    <div class="pill">请选择 A / B / C</div>
+  </header>
+
+  <main class="grid">
+    <section class="card a">
+      <div class="poster">
+        <div class="film-frame">
+          <p class="eyebrow">Option A</p>
+          <h2>水墨电影诗境</h2>
+        </div>
+      </div>
+      <div class="body">
+        <p>以月光、江水、宣纸纹理开场，镜头像穿过一幅长卷。产品界面只在关键节点浮现，整体更像一支艺术短片。</p>
+        <div class="tags">
+          <span>慢推镜头</span><span>墨迹溶解</span><span>金色标题</span><span>诗意旁白感</span>
+        </div>
+        <ol class="beats">
+          <li>诗句落入水面，化成山河光影</li>
+          <li>输入框浮现，AI 理解意境</li>
+          <li>草图线条转为古风画作</li>
+          <li>画廊像长卷展开，收束品牌名</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card b">
+      <div class="poster">
+        <div class="film-frame">
+          <p class="eyebrow">Option B</p>
+          <h2>东方未来感</h2>
+        </div>
+      </div>
+      <div class="body">
+        <p>古风审美加上 AI 光路、粒子轨迹、界面扫描。更适合突出“传统文化 + 人工智能”的技术展示属性。</p>
+        <div class="tags">
+          <span>粒子流</span><span>界面折叠</span><span>青金配色</span><span>高科技转场</span>
+        </div>
+        <ol class="beats">
+          <li>诗词字符变成神经光路</li>
+          <li>界面模块随镜头分层展开</li>
+          <li>AI 生成过程用能量轨迹表现</li>
+          <li>最终画作悬浮成数字展厅</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card c">
+      <div class="poster">
+        <div class="film-frame">
+          <p class="eyebrow">Option C</p>
+          <h2>动漫电影预告片</h2>
+        </div>
+      </div>
+      <div class="body">
+        <p>节奏更强，像动画电影 PV：光束、镜头推进、画面爆发、标题压场。最符合“动漫电影级效果”的直觉表达。</p>
+        <div class="tags">
+          <span>大景别</span><span>镜头穿梭</span><span>光幕切场</span><span>史诗收束</span>
+        </div>
+        <ol class="beats">
+          <li>黑场中一笔墨线划开天地</li>
+          <li>诗句、草图、画作三层快速叠化</li>
+          <li>作品卡片像电影分镜飞入画廊</li>
+          <li>金色片名和口号最终定格</li>
+        </ol>
+        <div class="recommend">我的推荐：C，最贴近你说的“动漫电影级”，也最有宣传片记忆点。</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
