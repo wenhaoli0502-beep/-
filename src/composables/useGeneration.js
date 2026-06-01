@@ -49,7 +49,6 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
   const availableModels = ref({})
   const selectedModel = ref('sd-txt2img')
   const selectedQuality = ref('high')
-  const modelMenuOpen = ref(false)
 
   // ── 参数预设 ──
   const paramPresets = ref(DEFAULT_PRESETS)
@@ -123,7 +122,6 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
     if (providerModels?.[modelId]) {
       selectedQuality.value = providerModels[modelId].default_quality || 'standard'
     }
-    modelMenuOpen.value = false
   }
 
   const selectPreset = (presetId) => {
@@ -228,7 +226,7 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
   return {
     // model state
     selectedStyle, selectedResolution, isGenerating, generatedImage, lastSeed, aiReady, aiStatusMessage,
-    availableModels, selectedModel, selectedQuality, modelMenuOpen,
+    availableModels, selectedModel, selectedQuality,
     canvasPrompt,
     // parameter state
     paramPresets, selectedPresetId, showParamPanel,

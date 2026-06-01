@@ -101,22 +101,10 @@
                       <span class="menu-text">{{ canvas.menuOpen ? '收起' : '更多' }}</span>
                     </button>
                     <div class="menu-content" :class="{ open: canvas.menuOpen }">
-                      <div class="menu-label">切换模型</div>
-                      <div class="model-selector-inline">
-                        <button class="mode-btn model-btn-inline" :class="{ active: gen.modelMenuOpen }" @click="gen.modelMenuOpen = !gen.modelMenuOpen">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10"/></svg>
-                          {{ gen.getCurrentModelInfo().name || '选择模型' }}
-                        </button>
-                        <div class="model-menu-inline" v-if="gen.modelMenuOpen">
-                          <template v-if="!gen.availableModels || Object.keys(gen.availableModels).length === 0">
-                            <div class="model-empty">加载中...</div>
-                          </template>
-                          <template v-else>
-                            <button v-for="(modelInfo, modelId) in Object.values(gen.availableModels)[0] || {}" :key="modelId"
-                              class="model-option-inline" :class="{ active: gen.selectedModel === modelId }"
-                              @click="gen.selectModel('sd_webui', modelId)"><span>{{ modelInfo?.name }}</span></button>
-                          </template>
-                        </div>
+                      <div class="menu-label">当前模型</div>
+                      <div class="model-display-inline">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10"/></svg>
+                        <span>{{ gen.getCurrentModelInfo().name || '加载中...' }}</span>
                       </div>
                       <div class="menu-divider"/>
                       <div class="menu-label">高级参数</div>
@@ -242,7 +230,6 @@
         @update:inputText="chat.chatInput = $event"
         @send="chat.sendChatMessage"
         @preview-image="openPreview"
-        @select-model="(provider, modelId) => gen.selectModel(provider, modelId)"
       />
     </main>
 
@@ -304,19 +291,10 @@ const setDefaultModel = (mode) => {
   gen.selectModel('sd_webui', mode === 'canvas' ? 'sd-controlnet-scribble' : 'sd-txt2img')
 }
 
-const handleDocumentClick = (e) => {
-  if (gen.modelMenuOpen) {
-    if (!e.target.closest('.model-selector-inline') && !e.target.closest('.chat-model-selector')) {
-      gen.modelMenuOpen = false
-    }
-  }
-}
-
 onMounted(() => {
   gen.selectedStyle = gen.styles[0]
   rawCanvas.initCanvas()
   rawCanvas.setupResizeObserver()
-  document.addEventListener('click', handleDocumentClick)
 
   // 从首页携带的诗词/描述 prompt
   const initialPrompt = (route.query.prompt || '').trim()
@@ -335,7 +313,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   rawCanvas.cleanupCanvas()
-  document.removeEventListener('click', handleDocumentClick)
 })
 </script>
 
@@ -534,16 +511,19 @@ onBeforeUnmount(() => {
 .param-reset-btn { margin-top: 0.25rem; padding: 0.25rem 0.5rem; border: 1px solid rgba(143,117,87,0.2); border-radius: var(--radius-sm); background: var(--bg-glass-light); color: var(--color-text-muted); font-size: 0.7rem; cursor: pointer; transition: all var(--transition-fast); font-family: var(--font-serif); }
 .param-reset-btn:hover { background: var(--color-primary-light); border-color: var(--color-primary); }
 
-/* 内联模型选择器 */
-.model-selector-inline { position: relative; width: 100%; }
-.model-btn-inline { width: 100%; justify-content: flex-start; }
+/* 只读模型显示（按模式自动锁定，不可点击）*/
 .menu-divider { height: 1px; background: rgba(143,117,87,0.1); margin: 0.25rem 0; }
 .menu-label { font-size: 0.7rem; color: var(--color-text-accent); padding: 0.3rem 0.5rem 0.1rem; text-transform: uppercase; letter-spacing: 0.05em; }
-.model-menu-inline { position: absolute; top: 100%; left: 0; margin-top: 0.25rem; min-width: 200px; background: rgba(255,255,255,0.98); border: 1px solid var(--border-color-strong); border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(55,42,27,0.15); backdrop-filter: blur(10px); z-index: var(--z-panel); padding: 0.5rem; }
-.model-option-inline { display: block; width: 100%; padding: 0.4rem 0.5rem; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); font-size: 0.82rem; cursor: pointer; text-align: left; transition: all var(--transition-fast); }
-.model-option-inline:hover { background: var(--color-primary-light); }
-.model-option-inline.active { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; }
-.model-empty { padding: 1rem 0.5rem; text-align: center; font-size: 0.8rem; color: var(--color-text-hint); }
+.model-display-inline {
+  display: flex; align-items: center; gap: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-glass-light);
+  color: var(--color-text-secondary);
+  font-size: 0.82rem; font-weight: 500;
+}
+.model-display-inline svg { color: var(--color-primary); flex-shrink: 0; }
 
 .ai-warning-text { font-size: 0.72rem; color: #b45309; max-width: 200px; text-align: right; }
 

@@ -1,30 +1,12 @@
 <template>
   <div class="chat-mode">
     <div class="chat-container">
-      <!-- 顶栏：模型切换 -->
+      <!-- 顶栏：当前模型只读显示 -->
       <div class="dialog-toolbar">
-        <div class="chat-model-selector">
-          <button class="chat-model-btn" @click="showModelMenu = !showModelMenu">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10"/></svg>
-            <span>{{ currentModelName }}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="chat-model-menu" v-if="showModelMenu">
-            <template v-if="!availableModels || Object.keys(availableModels).length === 0">
-              <div class="model-empty">加载中...</div>
-            </template>
-            <template v-else>
-              <button
-                v-for="(modelInfo, modelId) in firstProviderModels"
-                :key="modelId"
-                class="model-option"
-                :class="{ active: selectedModel === modelId }"
-                @click="selectModel('sd_webui', modelId)"
-              >
-                <span>{{ modelInfo?.name }}</span>
-              </button>
-            </template>
-          </div>
+        <div class="chat-model-display">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10"/></svg>
+          <span class="chat-model-label">正在使用</span>
+          <span class="chat-model-name">{{ currentModelName }}</span>
         </div>
       </div>
 
@@ -70,28 +52,18 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
-  'update:inputText', 'send', 'preview-image', 'select-model'
+  'update:inputText', 'send', 'preview-image'
 ])
 
-const showModelMenu = ref(false)
 const chatHistoryRef = ref(null)
 
-const firstProviderModels = computed(() => {
-  const providers = Object.values(props.availableModels)
-  return providers[0] || {}
-})
-
 const currentModelName = computed(() => {
-  const models = firstProviderModels.value
-  return models[props.selectedModel]?.name || '选择模型'
+  const providers = Object.values(props.availableModels)
+  const models = providers[0] || {}
+  return models[props.selectedModel]?.name || '加载中...'
 })
 
 const canSend = computed(() => props.inputText && props.inputText.trim())
-
-function selectModel(provider, modelId) {
-  showModelMenu.value = false
-  emit('select-model', provider, modelId)
-}
 
 defineExpose({ chatHistoryRef })
 </script>
@@ -112,28 +84,16 @@ defineExpose({ chatHistoryRef })
   padding: 0.5rem 1rem; border-bottom: 1px solid rgba(143, 117, 87, 0.1);
   background: var(--bg-glass-light);
 }
-.chat-model-selector { position: relative; }
-.chat-model-btn {
-  display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem;
-  border: 1px solid var(--border-color-strong); border-radius: var(--radius-md);
-  background: var(--bg-glass); color: var(--color-text-secondary);
-  font-size: 0.78rem; cursor: pointer; transition: all var(--transition-base);
+.chat-model-display {
+  display: flex; align-items: center; gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border-color-strong); border-radius: 999px;
+  background: var(--bg-glass-light); color: var(--color-text-secondary);
+  font-size: 0.78rem;
 }
-.chat-model-btn:hover { background: var(--bg-card-solid); border-color: var(--border-color-emphasis); }
-.chat-model-menu {
-  position: absolute; top: 100%; left: 0; margin-top: 0.25rem; min-width: 200px;
-  background: rgba(255, 255, 255, 0.98); border: 1px solid var(--border-color-strong);
-  border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(55, 42, 27, 0.15);
-  backdrop-filter: blur(10px); z-index: var(--z-panel); padding: 0.5rem;
-}
-.model-option {
-  display: block; width: 100%; padding: 0.4rem 0.5rem; border: none;
-  border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary);
-  font-size: 0.82rem; cursor: pointer; text-align: left; transition: all var(--transition-fast);
-}
-.model-option:hover { background: var(--color-primary-light); }
-.model-option.active { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; }
-.model-empty { padding: 1rem 0.5rem; text-align: center; font-size: 0.8rem; color: var(--color-text-hint); }
+.chat-model-display svg { color: var(--color-primary); flex-shrink: 0; }
+.chat-model-label { color: var(--color-text-hint); }
+.chat-model-name { color: var(--color-primary); font-weight: 600; }
 
 .chat-history {
   flex: 1; padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
