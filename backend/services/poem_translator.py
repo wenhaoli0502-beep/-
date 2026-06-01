@@ -367,6 +367,13 @@ COMPOUND_IMAGERY: dict[str, str] = {
     "渔灯": "fishing lantern",
 
     # 人物补充
+    "蓑笠翁": "old fisherman in straw cloak and bamboo hat",
+    "披蓑": "wearing straw cloak",
+    "独钓": "fishing alone",
+    "钓鱼": "fishing",
+    "牧牛": "tending cattle",
+    "采菊": "picking chrysanthemums",
+    "采莲": "picking lotus",
     "故人": "old friend",
     "亲人": "loved ones",
     "亲友": "kin and friends",
@@ -712,6 +719,20 @@ SINGLE_IMAGERY: dict[str, str] = {
     "心": "heart",
     "情": "emotion",
     "愁": "melancholy",
+
+    # 人物指示单字（关键：让 PEOPLE_KEYWORDS 检测能命中）
+    "翁": "old man",
+    "童": "young boy",
+    "妇": "woman",
+    "君": "noble lord",
+    "妾": "lady",
+    "客": "guest traveler",
+    "僧": "Buddhist monk",
+    "道": "Taoist priest",
+    "士": "scholar",
+    "钓": "fishing",
+    "耕": "ploughing farmer",
+    "织": "weaving woman",
 }
 
 # 跳过的虚词（语法字、连词、助词），不参与翻译，不报"未识别"。

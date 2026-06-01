@@ -331,9 +331,9 @@ class AIImageService:
 
         width, height = resolution
 
-        # ControlNet 配置
-        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.90"))
-        cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.85"))
+        # ControlNet 配置 — 提高 weight 让草图更强力控制构图
+        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "1.15"))
+        cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.95"))
 
         controlnet_args = [{
             "input_image": sketch_b64,
@@ -752,12 +752,34 @@ class AIImageService:
     # 通用正向质量标签
     QUALITY_POSITIVE = "masterpiece, best quality, ultra detailed"
 
-    # 通用负向提示词
+    # 基础负向提示词（永远启用）
     QUALITY_NEGATIVE = (
-        "low quality, worst quality, blurry, bad anatomy, "
-        "bad hands, extra fingers, missing fingers, fused fingers, "
-        "disfigured, deformed, ugly, watermark, text, signature, "
-        "jpeg artifacts, lowres"
+        "low quality, worst quality, blurry, jpeg artifacts, lowres, "
+        "watermark, text, signature, "
+        # 排除非水墨风格
+        "anime, cartoon, 3D, photorealistic, oil painting, "
+        "thick paint, bright colors, neon, saturated, "
+        # 排除非传统介质
+        "digital art, pixel art, vector"
+    )
+
+    # 排除人物的负向（仅当 prompt 没有人物意象时启用）
+    # 用于对抗 GuoFeng3 等"国风二次元"模型默认偏向画仕女/人物的 bias
+    NO_HUMAN_NEGATIVE = (
+        "person, people, human, man, woman, girl, boy, child, "
+        "face, portrait, anime character, hanfu girl, figure, "
+        "anatomy, hands, fingers"
+    )
+
+    # 翻译后出现这些英文关键词意味着 prompt 有人物意象，不应排除人物
+    # 与 poem_translator.py 字典中的"人物"类条目对齐
+    PEOPLE_KEYWORDS = (
+        "person", "people", "human", "man ", "woman", "girl", "boy",
+        "fisherman", "woodcutter", "shepherd", "scholar", "hermit",
+        "monk", "priest", "beauty", "beautiful", "lady",
+        "friend", "traveler", "guest", "wanderer", "soldier",
+        "old man", "old woman", "old fisherman",
+        "goddess", "immortal",
     )
 
     # 检测是否为古风专用模型
@@ -798,17 +820,29 @@ class AIImageService:
         style_data = self._style_prompts(style, has_prompt=bool(prompt_text))
 
         # ── 构建正向提示词 ──
+        # 智能锚定：根据 prompt 是否含人物意象，选择不同的锚定语
+        prompt_lower_check = prompt_text.lower()
+        has_people_imagery_pos = any(kw in prompt_lower_check for kw in self.PEOPLE_KEYWORDS)
+        if has_people_imagery_pos:
+            # 有人物：锚定古风画作但不排除人物
+            landscape_anchor = "traditional Chinese painting, classical scene"
+        else:
+            # 无人物：强力锚定纯山水，避免 GuoFeng3 加人
+            landscape_anchor = "Chinese landscape painting, no human, pure scenery, mountain water nature"
+
         if chinese_model:
             # 国风3 / 墨心 等专用模型：用简洁的中文绘画关键词
             if has_user_prompt := bool(prompt_text):
                 positive = (
                     f"{self.QUALITY_POSITIVE}, "
+                    f"{landscape_anchor}, "
                     f"{prompt_text}, "
                     f"{style_data['positive']}"
                 )
             else:
                 positive = (
                     f"{self.QUALITY_POSITIVE}, "
+                    f"{landscape_anchor}, "
                     f"{style_data['positive']}"
                 )
         else:
@@ -838,6 +872,17 @@ class AIImageService:
         parts = [self.QUALITY_NEGATIVE]
         if base_neg:
             parts.append(base_neg)
+
+        # 智能判断：如果 prompt 没有人物意象，追加排除人物的负向
+        # （翻译后的英文关键词 + 用户原始 prompt 都查一遍）
+        prompt_lower = prompt_text.lower()
+        has_people_imagery = any(kw in prompt_lower for kw in self.PEOPLE_KEYWORDS)
+        if not has_people_imagery:
+            parts.append(self.NO_HUMAN_NEGATIVE)
+            print("[SD] No people imagery detected → suppressing human in negative")
+        else:
+            print("[SD] People imagery detected → allowing humans in output")
+
         negative = ", ".join(parts)
 
         return {"positive": positive, "negative": negative}
@@ -851,10 +896,18 @@ class AIImageService:
         import random
 
         # ── 核心风格描述（无论用户是否有输入，都会追加）──
+        # ink 预设引入 MoXin LoRA + 其专用触发词（shukezouma / shuimobysim）
+        # 模型文件: D:/sd-webui-forge/models/Lora/MoXinV1.safetensors
         STYLES = {
             "ink": {
-                "positive": "ink wash painting, shuimo, black ink, white space, misty, elegant",
-                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime",
+                "positive": (
+                    "<lora:MoXinV1:0.8>, shukezouma, shuimobysim, "
+                    "traditional Chinese ink painting, sumi-e style, "
+                    "flowing ink, splash ink, dry brush, wet ink wash, "
+                    "rice paper texture, generous white space, "
+                    "calligraphic brushwork, monochrome, elegant minimal"
+                ),
+                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime, hyper detailed background, busy composition",
             },
             "classical": {
                 "positive": "gongbi painting, meticulous detail, mineral colors, gold accent, silk scroll, elaborate",
