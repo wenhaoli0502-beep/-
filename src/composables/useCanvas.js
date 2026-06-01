@@ -23,6 +23,13 @@ export function useCanvas() {
   const hasDrawnContent = ref(false)
   let resizeObserver = null
 
+  // ── 同步快照：_syncBuffer 跑完后记下"buffer 是按什么 CSS 尺寸/DPR 建的"
+  // 用于 getPosition 做正确坐标变换，避免运行时读 window.devicePixelRatio 失同步
+  const appliedCssW = ref(0)
+  const appliedCssH = ref(0)
+  let dprMediaQuery = null
+  let onDprChange = null
+
   const workMode = ref('drawing')
   const previousMode = ref('drawing')
   const showEditModal = ref(false)
@@ -50,12 +57,20 @@ export function useCanvas() {
     const { w: cssW, h: cssH } = _cssSize()
     if (cssW === 0 || cssH === 0) return
 
+    // 早返回：buffer 已经匹配当前 CSS 尺寸 × DPR，无需重建。
+    // 每次重建都要走"导出 → drawImage 重缩放"流程，重复触发会让笔画累积模糊变粗。
+    const targetW = Math.round(cssW * dpr)
+    const targetH = Math.round(cssH * dpr)
+    if (canvas.width === targetW && canvas.height === targetH && appliedCssW.value === cssW) {
+      return
+    }
+
     // 保存当前内容
     const prevImage = new Image()
     let hasPrevContent = false
     if (canvas.width > 0 && canvas.height > 0) {
       try {
-        const prevData = canvas.toDataURL('image/png', 0.7)
+        const prevData = canvas.toDataURL('image/png')
         if (prevData !== initialCanvasData.value) {
           prevImage.src = prevData
           hasPrevContent = true
@@ -64,12 +79,15 @@ export function useCanvas() {
     }
 
     // 只更新缓冲区，不设置 style.width/height（让 CSS 控制显示尺寸）
-    canvas.width = cssW * dpr
-    canvas.height = cssH * dpr
+    canvas.width = targetW
+    canvas.height = targetH
 
     // 初始化/恢复上下文变换（CSS 像素空间 → 缓冲区）
     const ctx = canvas.getContext('2d')
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    // 高质量重采样（resize 时让旧笔画不至于失真过快）
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
 
     // 填充背景色（CSS 像素空间）
     ctx.fillStyle = '#faf9f7'
@@ -80,6 +98,10 @@ export function useCanvas() {
       const restore = () => { ctx.drawImage(prevImage, 0, 0, cssW, cssH) }
       if (prevImage.complete) { restore() } else { prevImage.onload = restore }
     }
+
+    // 记录本次同步实际应用的 CSS 尺寸 — getPosition 读这个，不读 window.devicePixelRatio
+    appliedCssW.value = cssW
+    appliedCssH.value = cssH
 
     // 更新初始画布数据用于脏检查
     const snapshot = canvas.toDataURL()
@@ -125,7 +147,8 @@ export function useCanvas() {
       // 第一阶段：短防抖（50ms）防止频繁触发
       resizeTimer = setTimeout(() => {
         const rect = canvas.getBoundingClientRect()
-        if (Math.abs(rect.width - lastWidth) < 1 && Math.abs(rect.height - lastHeight) < 1) return
+        // 阈值收紧到 2px：避免亚像素抖动导致每帧重采样进而模糊累积
+        if (Math.abs(rect.width - lastWidth) < 2 && Math.abs(rect.height - lastHeight) < 2) return
         lastWidth = rect.width
         lastHeight = rect.height
 
@@ -141,6 +164,26 @@ export function useCanvas() {
       }, 50)
     })
     resizeObserver.observe(container)
+
+    // ── DPR 变化监听（浏览器缩放 Ctrl+/-、外接显示器 DPI 切换都会触发）──
+    // ResizeObserver 不监听 DPR 变化，所以这里要额外挂一个 matchMedia
+    const installDprListener = () => {
+      // 卸载旧的
+      if (dprMediaQuery && onDprChange) {
+        if (dprMediaQuery.removeEventListener) dprMediaQuery.removeEventListener('change', onDprChange)
+        else dprMediaQuery.removeListener(onDprChange)
+      }
+      // 安装新的（针对当前 DPR）
+      dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      onDprChange = () => {
+        _syncBuffer()
+        // DPR 变化后重挂监听器，针对新的 DPR
+        requestAnimationFrame(installDprListener)
+      }
+      if (dprMediaQuery.addEventListener) dprMediaQuery.addEventListener('change', onDprChange)
+      else dprMediaQuery.addListener(onDprChange)
+    }
+    installDprListener()
   }
 
   const cleanupCanvas = () => {
@@ -148,16 +191,25 @@ export function useCanvas() {
       resizeObserver.disconnect()
       resizeObserver = null
     }
+    if (dprMediaQuery && onDprChange) {
+      if (dprMediaQuery.removeEventListener) dprMediaQuery.removeEventListener('change', onDprChange)
+      else dprMediaQuery.removeListener(onDprChange)
+      dprMediaQuery = null
+      onDprChange = null
+    }
   }
 
   // ── 坐标映射：屏幕坐标 → CSS 像素坐标（与 ctx.setTransform(dpr,…) 一致）──
+  // 关键：不读 window.devicePixelRatio。读 _syncBuffer 当时记录的 appliedCssW/H，
+  // 这样浏览器缩放（Ctrl+/-）或 DPR 改变后，坐标仍与 buffer 一致，不会漂移。
   const getPosition = (e) => {
     const canvas = drawingCanvas.value
     if (!canvas) return { x: 0, y: 0 }
 
     const rect = canvas.getBoundingClientRect()
-    let clientX, clientY
+    if (rect.width === 0 || rect.height === 0) return { x: 0, y: 0 }
 
+    let clientX, clientY
     if (e.touches && e.touches.length > 0) {
       clientX = e.touches[0].clientX
       clientY = e.touches[0].clientY
@@ -169,17 +221,13 @@ export function useCanvas() {
       clientY = e.clientY
     }
 
-    // 缓冲区尺寸 / 显示尺寸 = 缩放比，用于补偿任何缓冲↔显示差异
-    const dpr = window.devicePixelRatio || 1
-    const bufW = canvas.width
-    const bufH = canvas.height
-    const scaleX = (bufW > 0) ? (bufW / dpr) / rect.width : 1
-    const scaleY = (bufH > 0) ? (bufH / dpr) / rect.height : 1
-
-    const cssW = bufW / dpr
-    const cssH = bufH / dpr
-    const x = (clientX - rect.left) * scaleX
-    const y = (clientY - rect.top) * scaleY
+    // rect 是当前显示尺寸；appliedCssW/H 是 buffer 当时按多大 CSS 建的。
+    // 若 rect.width !== appliedCssW（DOM 重排但 ResizeObserver 还没触发同步），
+    // 这个比例补偿能让 cursor 始终对齐 buffer 上正确的像素位置。
+    const cssW = appliedCssW.value || rect.width
+    const cssH = appliedCssH.value || rect.height
+    const x = (clientX - rect.left) * cssW / rect.width
+    const y = (clientY - rect.top) * cssH / rect.height
     return { x: Math.max(0, Math.min(x, cssW)), y: Math.max(0, Math.min(y, cssH)) }
   }
 
