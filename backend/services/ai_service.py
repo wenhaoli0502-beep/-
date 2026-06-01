@@ -65,10 +65,10 @@ class AIImageService:
         self._last_health_check: float = 0
 
         # ── 模型列表（前端展示用）──
-        # 推荐模型（需在 SD WebUI 中安装）:
-        #   国风3 (GuoFeng3) — 通用中华古典美学，文生图最佳选择
-        #   墨心 (Moxin) — 水墨风格专用
-        #   2.5D 国风 — 工笔写实融合风格
+        # 仅暴露两种用户可达的模式：
+        #   - 文生图 (txt2img)             — 对话模式 / 创作室空草图
+        #   - ControlNet 草图生图          — 创作室手绘草图
+        # 上传图片→img2img 路径已下线，相关模型条目也一并移除。
         self.models = {
             "sd_webui": {
                 "sd-txt2img": {
@@ -78,14 +78,6 @@ class AIImageService:
                     "default_quality": "high",
                     "max_size": "2048x2048",
                     "type": "text-to-image",
-                },
-                "sd-img2img": {
-                    "name": "SD 图生图",
-                    "description": "图片风格转换为古风绘画。推荐搭配「国风3」模型。",
-                    "quality_levels": ["standard"],
-                    "default_quality": "standard",
-                    "max_size": "2048x2048",
-                    "type": "image-to-image",
                 },
                 "sd-controlnet-scribble": {
                     "name": "ControlNet 草图生图",
