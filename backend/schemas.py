@@ -3,39 +3,6 @@ from typing import List, Optional, Any
 from datetime import datetime
 import json
 
-class PhoneLogin(BaseModel):
-    phone: str
-    password: str
-
-class PhoneRegister(BaseModel):
-    phone: str
-    password: str
-    username: Optional[str] = None
-
-class UserBase(BaseModel):
-    username: Optional[str] = None
-    phone: Optional[str] = None
-    email: Optional[str] = None
-
-class User(UserBase):
-    id: int
-    avatar: Optional[str] = None
-    bio: Optional[str] = None
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-class UserAvatarUpdate(BaseModel):
-    avatar: Optional[str] = None
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-
-class TokenData(BaseModel):
-    username: Optional[str] = None
-
 
 # ── Gallery ──
 
@@ -70,29 +37,6 @@ class GalleryPoem(GalleryPoemBase):
     id: int
     likes: int
     collects: int
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-# ── History ──
-
-class HistoryRecordBase(BaseModel):
-    title: str
-    sketch_image: Optional[str] = None
-    generated_image: Optional[str] = None
-    style: Optional[str] = None
-    prompt: Optional[str] = None
-    params: Optional[str] = None
-    is_drawing: bool = True
-
-class HistoryRecordCreate(HistoryRecordBase):
-    pass
-
-class HistoryRecord(HistoryRecordBase):
-    id: int
-    user_id: int
     created_at: datetime
 
     class Config:

@@ -1,42 +1,6 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Boolean, Index
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean
 from sqlalchemy.sql import func
 from database import Base
-
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(Integer, primary_key=True, index=True)
-    phone = Column(String, unique=True, index=True, nullable=False)
-    username = Column(String, unique=True, index=True, nullable=True)
-    email = Column(String, unique=True, index=True, nullable=True)
-    hashed_password = Column(String, nullable=False)
-    avatar = Column(String, nullable=True)
-    bio = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-
-
-class HistoryRecord(Base):
-    __tablename__ = "history_records"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    title = Column(String, nullable=False)
-    sketch_image = Column(Text, nullable=True)
-    generated_image = Column(Text, nullable=True)
-    style = Column(String, nullable=True, index=True)
-    prompt = Column(Text, nullable=True)
-    params = Column(Text, nullable=True)
-    is_drawing = Column(Boolean, default=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    user = relationship("User")
-
-    __table_args__ = (
-        Index('idx_history_user_date', 'user_id', 'created_at'),
-        Index('idx_history_user_style', 'user_id', 'style'),
-    )
 
 
 class GalleryPoem(Base):

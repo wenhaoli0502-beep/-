@@ -9,7 +9,6 @@ const Studio = () => import('../views/Studio.vue')
 const Learning = () => import('../views/Learning.vue')
 const Gallery = () => import('../views/Gallery.vue')
 const Resources = () => import('../views/Resources.vue')
-const History = () => import('../views/History.vue')
 
 const NotFound = {
   render() {
@@ -46,11 +45,6 @@ const routes = [
     path: '/resources',
     name: 'Resources',
     component: Resources
-  },
-  {
-    path: '/history',
-    name: 'History',
-    component: History
   },
   {
     path: '/:pathMatch(.*)*',

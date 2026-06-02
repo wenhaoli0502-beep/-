@@ -6,14 +6,12 @@
       <router-link to="/learning" class="nav-link" :class="{ active: isActive('/learning') }">学习</router-link>
       <router-link to="/resources" class="nav-link" :class="{ active: isActive('/resources') }">资源</router-link>
       <router-link to="/studio" class="nav-link" :class="{ active: isActive('/studio') }">创作室</router-link>
-      <AuthNavButton />
     </nav>
   </header>
 </template>
 
 <script setup>
 import { useRoute } from 'vue-router'
-import AuthNavButton from './AuthNavButton.vue'
 
 const route = useRoute()
 

@@ -11,17 +11,11 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
-import { useUserStore } from './stores/user'
+import { ref } from 'vue'
 import ToastContainer from './components/ToastContainer.vue'
 import BgVideo from './components/BgVideo.vue'
 
-const { checkAuth } = useUserStore()
 const toastRef = ref(null)
-
-onMounted(() => {
-  checkAuth()
-})
 </script>
 
 <style>

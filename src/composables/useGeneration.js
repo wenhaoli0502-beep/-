@@ -36,7 +36,7 @@ function extractErrorMessage(error) {
   return String(error)
 }
 
-export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
+export function useGeneration({ aiApi, canvas }) {
   const selectedStyle = ref(null)
   const selectedResolution = ref('1024x1024')
   const isGenerating = ref(false)
@@ -165,28 +165,6 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
 
   const selectQuality = (quality) => { selectedQuality.value = quality }
 
-  const saveToHistory = async (sourceImage, generatedImg, styleId, promptText = '传统中国古风绘画') => {
-    if (!isAuthenticated.value) return
-    const params = getEffectiveParams()
-    try {
-      await historyApi.createRecord({
-        title: `古风创作 - ${new Date().toLocaleString('zh-CN')}`,
-        sketch_image: sourceImage,
-        generated_image: generatedImg,
-        style: styleId,
-        prompt: promptText,
-        params: JSON.stringify({
-          resolution: getSelectedResolution(),
-          ...params,
-          preset: selectedPresetId.value,
-        }),
-        is_drawing: canvas.workMode.value === 'drawing'
-      })
-    } catch (error) {
-      console.error('保存历史记录失败:', error)
-    }
-  }
-
   const generateAncientStyleImage = async () => {
     if (!canvas.hasContent.value) return
     isGenerating.value = true
@@ -237,7 +215,6 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
       } else if (lastSeed.value != null) {
         window.$toast?.info(`Seed: ${lastSeed.value}（可保存用于复现）`)
       }
-      await saveToHistory(sourceImage, finalGeneratedImage, styleId, prompt)
 
       if (result.warning) { console.warn('生成警告:', result.warning); window.$toast?.warning(`警告：${result.warning}`) }
     } catch (error) {
@@ -276,6 +253,6 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
     // functions
     getSelectedResolution, getCurrentModelInfo, getEffectiveParams, extractErrorMessage,
     initAIConfig, selectModel, selectPreset, selectQuality,
-    saveToHistory, generateAncientStyleImage, downloadGeneratedImage
+    generateAncientStyleImage, downloadGeneratedImage
   }
 }

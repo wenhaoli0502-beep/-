@@ -1,12 +1,10 @@
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, HTTPException, status, Request
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
 
 from services.ai_service import ai_service, STYLE_PROMPTS
-from security import get_current_active_user
-from models import User
 
 _DEBUG_ENABLED = os.getenv("AI_DEBUG_PROMPT", "false").lower() == "true"
 
@@ -50,12 +48,8 @@ class ImageGenerationResponse(BaseModel):
 
 
 @router.post("/generate", response_model=ImageGenerationResponse)
-async def generate_image(
-    request: Request,
-    payload: ImageGenerationRequest,
-    current_user: User = Depends(get_current_active_user),
-):
-    """Generate image in ancient style. 需要登录。"""
+async def generate_image(request: Request, payload: ImageGenerationRequest):
+    """Generate image in ancient style."""
     client_ip = _real_client_ip(request)
 
     if not ai_service.check_rate_limit(client_ip):
@@ -88,7 +82,7 @@ async def generate_image(
 
 
 @router.get("/progress")
-async def get_progress(_: User = Depends(get_current_active_user)):
+async def get_progress():
     """轮询 SD WebUI 当前任务进度。前端用于显示百分比/ETA。"""
     return await ai_service.get_progress()
 

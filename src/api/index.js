@@ -1,7 +1,5 @@
 export { default as apiClient } from './client.js'
-export { default as authApi } from './auth.js'
 export { default as aiApi } from './ai.js'
-export { default as historyApi } from './history.js'
 export { default as galleryApi } from './gallery.js'
 export { default as learningApi } from './learning.js'
 export { default as resourcesApi } from './resources.js'

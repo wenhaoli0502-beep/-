@@ -107,12 +107,9 @@ async def root():
 async def health_check():
     return {"status": "healthy"}
 
-from routers import auth, users, gallery, ai, history, learning, resources
-app.include_router(auth.router, prefix="/api/auth", tags=["认证"])
-app.include_router(users.router, prefix="/api/users", tags=["用户"])
+from routers import gallery, ai, learning, resources
 app.include_router(gallery.router, prefix="/api/gallery", tags=["画廊"])
 app.include_router(ai.router, prefix="/api/ai", tags=["AI生成"])
-app.include_router(history.router)
 app.include_router(learning.router, prefix="/api/learning", tags=["学习"])
 app.include_router(resources.router, prefix="/api/resources", tags=["资源"])
 

@@ -17,7 +17,7 @@ function detectStyleFromText(text) {
   return 'ink'
 }
 
-export function useChat({ aiApi, gen, historyApi, isAuthenticated }) {
+export function useChat({ aiApi, gen }) {
   const chatMessages = ref([
     {
       id: messageIdCounter++,
@@ -76,20 +76,6 @@ export function useChat({ aiApi, gen, historyApi, isAuthenticated }) {
         // 替换占位消息
         const idx = chatMessages.value.findIndex(m => m.id === aiMsgId)
         if (idx >= 0) chatMessages.value[idx] = { id: aiMsgId, role: 'assistant', type: 'image', content: imageUrl }
-        // 保存到历史记录
-        if (isAuthenticated?.value && historyApi) {
-          try {
-            await historyApi.createRecord({
-              title: `对话创作 - ${new Date().toLocaleString('zh-CN')}`,
-              sketch_image: null,
-              generated_image: imageUrl,
-              style: detectedStyle,
-              prompt: userText,
-              params: JSON.stringify(genParams),
-              is_drawing: false
-            })
-          } catch (e) { console.error('保存对话历史失败:', e) }
-        }
       } else {
         const idx = chatMessages.value.findIndex(m => m.id === aiMsgId)
         if (idx >= 0) chatMessages.value[idx] = { id: aiMsgId, role: 'assistant', type: 'text', content: '生成失败，请重试' }

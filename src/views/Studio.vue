@@ -2,18 +2,6 @@
   <div class="studio-shell" id="studio-container">
     <AppNavbar />
 
-    <!-- 历史面板 -->
-    <HistoryPanel
-      :show="history.showStudioHistory"
-      :loading="history.historyLoading"
-      :records="history.studioHistoryRecords"
-      :filters="history.historyFilters"
-      @close="history.showStudioHistory = false"
-      @search="history.loadStudioHistory"
-      @restore="history.restoreHistoryRecord"
-      @update:filters="history.historyFilters = $event"
-    />
-
     <main class="studio-main">
       <!-- 模式切换 -->
       <div class="mode-switcher">
@@ -36,12 +24,6 @@
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
           对话模式
-        </button>
-        <button class="mode-btn" @click="history.toggleStudioHistory">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/>
-          </svg>
-          历史记录
         </button>
       </div>
 
@@ -265,20 +247,16 @@ export default { name: 'StudioPage' }
 import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { gsap } from 'gsap'
-import { aiApi, historyApi } from '../api'
-import { useUserStore } from '../stores/user'
+import { aiApi } from '../api'
 import AppNavbar from '../components/AppNavbar.vue'
-import HistoryPanel from '../components/HistoryPanel.vue'
 import EditModal from '../components/EditModal.vue'
 import ImagePreview from '../components/ImagePreview.vue'
 import ChatMode from '../components/ChatMode.vue'
 import { useCanvas } from '../composables/useCanvas'
 import { useGeneration } from '../composables/useGeneration'
 import { useChat } from '../composables/useChat'
-import { useStudioHistory } from '../composables/useStudioHistory'
 
 const route = useRoute()
-const { isAuthenticated } = useUserStore()
 const appMode = ref('canvas')
 
 const showPreview = ref(false)
@@ -287,14 +265,12 @@ const openPreview = (url) => { previewImage.value = url; showPreview.value = tru
 const closePreview = () => { showPreview.value = false; previewImage.value = '' }
 
 const rawCanvas = useCanvas()
-const rawGen = useGeneration({ aiApi, historyApi, isAuthenticated, canvas: rawCanvas })
-const rawChat = useChat({ aiApi, gen: rawGen, historyApi, isAuthenticated })
-const rawHistory = useStudioHistory({ historyApi, isAuthenticated, gen: rawGen, canvas: rawCanvas })
+const rawGen = useGeneration({ aiApi, canvas: rawCanvas })
+const rawChat = useChat({ aiApi, gen: rawGen })
 
 const canvas = reactive(rawCanvas)
 const gen = reactive(rawGen)
 const chat = reactive(rawChat)
-const history = reactive(rawHistory)
 
 const drawingCanvas = rawCanvas.drawingCanvas
 
