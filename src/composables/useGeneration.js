@@ -75,9 +75,40 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
   }
 
   const getSelectedResolution = () => selectedResolution.value
-  const getCurrentModelInfo = () => {
+
+  // 当前模型信息：computed 避免每次模板渲染都重算
+  const currentModelInfo = computed(() => {
     const models = Object.values(availableModels.value)[0] || {}
     return models[selectedModel.value] || { name: '选择模型', description: '', quality_levels: [] }
+  })
+  // 保留函数形式以兼容旧调用点
+  const getCurrentModelInfo = () => currentModelInfo.value
+
+  // ── 生成进度状态（轮询 /api/ai/progress）──
+  const generationProgress = ref(0)       // 0..1
+  const generationEta = ref(0)            // 剩余秒数
+  let _progressTimer = null
+
+  const _stopProgressPolling = () => {
+    if (_progressTimer) {
+      clearInterval(_progressTimer)
+      _progressTimer = null
+    }
+  }
+
+  const _startProgressPolling = () => {
+    _stopProgressPolling()
+    generationProgress.value = 0
+    generationEta.value = 0
+    _progressTimer = setInterval(async () => {
+      try {
+        const p = await aiApi.getProgress()
+        if (p && typeof p.progress === 'number') {
+          generationProgress.value = p.progress
+          generationEta.value = p.eta_seconds || 0
+        }
+      } catch (_) { /* 轮询失败不打扰用户 */ }
+    }, 1000)
   }
 
   // 加载 AI 配置和预设
@@ -176,6 +207,7 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
       return
     }
 
+    _startProgressPolling()
     try {
       const result = await aiApi.generate({
         sketch_image: sourceImage,
@@ -200,7 +232,9 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
 
       generatedImage.value = finalGeneratedImage
       lastSeed.value = result.seed ?? result.params?.seed ?? null
-      if (lastSeed.value != null) {
+      if (result.cached) {
+        window.$toast?.info('已使用缓存结果')
+      } else if (lastSeed.value != null) {
         window.$toast?.info(`Seed: ${lastSeed.value}（可保存用于复现）`)
       }
       await saveToHistory(sourceImage, finalGeneratedImage, styleId, prompt)
@@ -211,6 +245,9 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
       const statusHint = aiStatusMessage.value ? `\n当前状态：${aiStatusMessage.value}` : ''
       console.error('生成失败:', error); window.$toast?.error(`生成失败：${message}${statusHint}`)
     } finally {
+      _stopProgressPolling()
+      generationProgress.value = 0
+      generationEta.value = 0
       isGenerating.value = false
     }
   }
@@ -231,7 +268,9 @@ export function useGeneration({ aiApi, historyApi, isAuthenticated, canvas }) {
     // parameter state
     paramPresets, selectedPresetId, showParamPanel,
     advancedSteps, advancedCfg, advancedDenoising,
-    currentPreset,
+    currentPreset, currentModelInfo,
+    // progress state
+    generationProgress, generationEta,
     // constants
     styles, resolutions,
     // functions

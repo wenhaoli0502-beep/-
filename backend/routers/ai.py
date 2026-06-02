@@ -1,21 +1,39 @@
 import os
 
-from fastapi import APIRouter, HTTPException, status, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status, Request
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
 
-from services.ai_service import ai_service
+from services.ai_service import ai_service, STYLE_PROMPTS
+from security import get_current_active_user
+from models import User
 
 _DEBUG_ENABLED = os.getenv("AI_DEBUG_PROMPT", "false").lower() == "true"
+
+# sketch_image 是 base64 字符串，限制 ~16MB（约 12MB 原图），防 OOM
+_MAX_SKETCH_B64_LEN = int(os.getenv("MAX_SKETCH_B64_LEN", str(16 * 1024 * 1024)))
+_MAX_PROMPT_LEN = 2000
 
 router = APIRouter()
 
 
+def _real_client_ip(request: Request) -> str:
+    """优先读 X-Forwarded-For / X-Real-IP，回退到 request.client.host。"""
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        # X-Forwarded-For 可能是 "client, proxy1, proxy2"
+        return fwd.split(",")[0].strip()
+    real = request.headers.get("x-real-ip")
+    if real:
+        return real.strip()
+    return request.client.host if request.client else "unknown"
+
+
 class ImageGenerationRequest(BaseModel):
-    sketch_image: Optional[str] = None
-    prompt: str = ""
+    sketch_image: Optional[str] = Field(default=None, max_length=_MAX_SKETCH_B64_LEN)
+    prompt: str = Field(default="", max_length=_MAX_PROMPT_LEN)
     style: str = "ink"
-    negative_prompt: Optional[str] = None
+    negative_prompt: Optional[str] = Field(default=None, max_length=_MAX_PROMPT_LEN)
     params: Optional[Dict[str, Any]] = None
 
 
@@ -27,21 +45,25 @@ class ImageGenerationResponse(BaseModel):
     params: Optional[Dict[str, Any]] = None
     info: Optional[str] = None
     error: Optional[str] = None
+    cached: Optional[bool] = None
+    warning: Optional[str] = None
 
 
 @router.post("/generate", response_model=ImageGenerationResponse)
-async def generate_image(request: Request, payload: ImageGenerationRequest):
-    """Generate image in ancient style."""
-    # 获取请求的 IP 地址
-    client_ip = request.client.host
-    
-    # 检查速率限制
+async def generate_image(
+    request: Request,
+    payload: ImageGenerationRequest,
+    current_user: User = Depends(get_current_active_user),
+):
+    """Generate image in ancient style. 需要登录。"""
+    client_ip = _real_client_ip(request)
+
     if not ai_service.check_rate_limit(client_ip):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="请求过于频繁，请稍后再试"
         )
-    
+
     try:
         result = await ai_service.generate_ancient_style_image(
             sketch_image=payload.sketch_image,
@@ -65,6 +87,12 @@ async def generate_image(request: Request, payload: ImageGenerationRequest):
         )
 
 
+@router.get("/progress")
+async def get_progress(_: User = Depends(get_current_active_user)):
+    """轮询 SD WebUI 当前任务进度。前端用于显示百分比/ETA。"""
+    return await ai_service.get_progress()
+
+
 @router.get("/config")
 async def get_ai_config():
     """Get AI generation service config and current status."""
@@ -78,7 +106,7 @@ async def get_ai_config():
         "available": service_status["available"],
         "status_reason": service_status["reason"],
         "current_model": service_status.get("current_model", ""),
-        "supported_styles": ["ink", "classical", "modern", "abstract"],
+        "supported_styles": list(STYLE_PROMPTS.keys()),
         "default_params": {
             "steps": 30,
             "cfg": 7.5,
@@ -115,32 +143,28 @@ async def debug_prompt(payload: ImageGenerationRequest):
     }
 
 
+# 风格的中文名映射（前端展示用）
+_STYLE_DISPLAY_NAMES = {
+    "ink": "水墨风",
+    "classical": "古典长卷",
+    "modern": "现代拼贴",
+    "abstract": "氛围抽象",
+}
+
+
 @router.get("/presets")
 async def get_prompt_presets():
-    """Get prompt presets."""
+    """Get prompt presets. 风格定义来自 STYLE_PROMPTS（与生图同源）。"""
+    styles = {
+        sid: {
+            "name": _STYLE_DISPLAY_NAMES.get(sid, sid),
+            "positive": sdata["positive"],
+            "negative": sdata["negative"],
+        }
+        for sid, sdata in STYLE_PROMPTS.items()
+    }
     return {
-        "styles": {
-            "ink": {
-                "name": "水墨风",
-                "positive": "traditional Chinese ink wash painting, shuimo style, minimalist, elegant, black and white with subtle colors, misty atmosphere",
-                "negative": "photorealistic, modern, 3d, cartoon, anime, low quality, blurry, distorted, ugly",
-            },
-            "classical": {
-                "name": "古典长卷",
-                "positive": "traditional Chinese painting, long scroll style, gongbi technique, meticulous details, rich colors, gold and green landscape",
-                "negative": "modern, abstract, sketchy, low quality, blurry, distorted",
-            },
-            "modern": {
-                "name": "现代拼贴",
-                "positive": "contemporary Chinese art, modern collage, mixed media, innovative composition, artistic",
-                "negative": "traditional, photorealistic, low quality, blurry",
-            },
-            "abstract": {
-                "name": "氛围抽象",
-                "positive": "abstract expressionism, atmospheric, moody, poetic, minimalist, zen-like",
-                "negative": "realistic, figurative, photographic, low quality",
-            },
-        },
+        "styles": styles,
         "common_elements": [
             "misty mountains",
             "ancient architecture",

@@ -40,6 +40,7 @@ export function useCanvas() {
   })
 
   const canUndo = computed(() => historyIndex.value > 0)
+  const canRedo = computed(() => historyIndex.value < drawingHistory.value.length - 1)
 
   // ── 获取画布 CSS 显示尺寸（始终从实际渲染尺寸读取，不依赖缓冲区推算）──
   const _cssSize = () => {
@@ -50,6 +51,8 @@ export function useCanvas() {
   }
 
   // ── 核心：调整缓冲区匹配当前显示尺寸 ──
+  // 关键：resize/DPR 变化只更新 buffer 内容，**不修改 drawingHistory/historyIndex**。
+  // 否则用户每拖一次窗口就产生一个撤销步骤，撤销时会回到 resize 前的画布。
   const _syncBuffer = () => {
     const canvas = drawingCanvas.value
     if (!canvas) return
@@ -58,17 +61,18 @@ export function useCanvas() {
     if (cssW === 0 || cssH === 0) return
 
     // 早返回：buffer 已经匹配当前 CSS 尺寸 × DPR，无需重建。
-    // 每次重建都要走"导出 → drawImage 重缩放"流程，重复触发会让笔画累积模糊变粗。
     const targetW = Math.round(cssW * dpr)
     const targetH = Math.round(cssH * dpr)
     if (canvas.width === targetW && canvas.height === targetH && appliedCssW.value === cssW) {
       return
     }
 
-    // 保存当前内容
+    const isFirstInit = canvas.width === 0 || canvas.height === 0
+
+    // 保存当前内容（仅 resize 用，不入撤销栈）
     const prevImage = new Image()
     let hasPrevContent = false
-    if (canvas.width > 0 && canvas.height > 0) {
+    if (!isFirstInit) {
       try {
         const prevData = canvas.toDataURL('image/png')
         if (prevData !== initialCanvasData.value) {
@@ -78,18 +82,15 @@ export function useCanvas() {
       } catch (_) { /* ignore */ }
     }
 
-    // 只更新缓冲区，不设置 style.width/height（让 CSS 控制显示尺寸）
     canvas.width = targetW
     canvas.height = targetH
 
-    // 初始化/恢复上下文变换（CSS 像素空间 → 缓冲区）
     const ctx = canvas.getContext('2d')
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    // 高质量重采样（resize 时让旧笔画不至于失真过快）
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
 
-    // 填充背景色（CSS 像素空间）
+    // 填充背景色
     ctx.fillStyle = '#faf9f7'
     ctx.fillRect(0, 0, cssW, cssH)
 
@@ -99,24 +100,16 @@ export function useCanvas() {
       if (prevImage.complete) { restore() } else { prevImage.onload = restore }
     }
 
-    // 记录本次同步实际应用的 CSS 尺寸 — getPosition 读这个，不读 window.devicePixelRatio
     appliedCssW.value = cssW
     appliedCssH.value = cssH
 
-    // 更新初始画布数据用于脏检查
-    const snapshot = canvas.toDataURL()
-    if (!hasPrevContent) {
+    // 仅首次初始化时建立基线快照入撤销栈；后续 resize 不污染 history
+    if (isFirstInit) {
+      const snapshot = canvas.toDataURL()
       initialCanvasData.value = snapshot
       hasDrawnContent.value = false
       drawingHistory.value = [snapshot]
       historyIndex.value = 0
-    } else {
-      drawingHistory.value.push(snapshot)
-      if (drawingHistory.value.length > MAX_DRAWING_HISTORY + 1) {
-        drawingHistory.value = drawingHistory.value.slice(-(MAX_DRAWING_HISTORY + 1))
-      }
-      historyIndex.value = drawingHistory.value.length - 1
-      hasDrawnContent.value = true
     }
   }
 
@@ -247,20 +240,30 @@ export function useCanvas() {
     hasDrawnContent.value = true
   }
 
-  const undoDrawing = () => {
-    if (!canUndo.value || !drawingCanvas.value) return
-    historyIndex.value--
+  const _restoreFromHistory = () => {
     const canvas = drawingCanvas.value
+    if (!canvas) return
     const ctx = canvas.getContext('2d')
     const { w: cssW, h: cssH } = _cssSize()
-
     const img = new Image()
     img.onload = () => {
       ctx.clearRect(0, 0, cssW, cssH)
       ctx.drawImage(img, 0, 0, cssW, cssH)
-      if (historyIndex.value === 0) hasDrawnContent.value = false
+      hasDrawnContent.value = historyIndex.value > 0
     }
     img.src = drawingHistory.value[historyIndex.value]
+  }
+
+  const undoDrawing = () => {
+    if (!canUndo.value || !drawingCanvas.value) return
+    historyIndex.value--
+    _restoreFromHistory()
+  }
+
+  const redoDrawing = () => {
+    if (!canRedo.value || !drawingCanvas.value) return
+    historyIndex.value++
+    _restoreFromHistory()
   }
 
   const clearCanvas = () => {
@@ -323,9 +326,9 @@ export function useCanvas() {
     // constants
     colorPresets,
     // computed
-    hasContent, canUndo,
+    hasContent, canUndo, canRedo,
     // canvas functions
-    initCanvas, setupResizeObserver, cleanupCanvas, saveDrawingState, undoDrawing, clearCanvas, startDrawing, draw, stopDrawing,
+    initCanvas, setupResizeObserver, cleanupCanvas, saveDrawingState, undoDrawing, redoDrawing, clearCanvas, startDrawing, draw, stopDrawing,
     // work mode
     switchWorkMode, toggleMenu,
   }

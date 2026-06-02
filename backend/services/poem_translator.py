@@ -9,6 +9,7 @@ non-Chinese characters (English, spaces) pass through unchanged.
 """
 
 import re
+from functools import lru_cache
 from typing import Tuple
 
 # ────────────────────────────────────────────────────────────────
@@ -760,6 +761,7 @@ def translate_imagery(text: str) -> Tuple[str, list[str]]:
     """把含中文古诗意象的文本翻译为英文关键词列表（逗号分隔）。
 
     非中文字符（英文 / 数字 / 空格）原样保留并加入结果。
+    内部走 LRU 缓存（同一 prompt 重复请求时 0 开销）。
 
     Returns:
         (translated_text, untranslated_chars):
@@ -768,6 +770,13 @@ def translate_imagery(text: str) -> Tuple[str, list[str]]:
     """
     if not text:
         return "", []
+    translated, untranslated_tuple = _translate_imagery_cached(text)
+    return translated, list(untranslated_tuple)
+
+
+@lru_cache(maxsize=512)
+def _translate_imagery_cached(text: str) -> Tuple[str, tuple]:
+    """缓存友好的内部实现 — 返回元组以便 lru_cache 哈希。"""
 
     # 编译多字词表（按长度倒序，最长优先匹配）
     compound_sorted = sorted(COMPOUND_IMAGERY.keys(), key=len, reverse=True)
@@ -840,4 +849,4 @@ def translate_imagery(text: str) -> Tuple[str, list[str]]:
             seen.add(kw_norm)
             deduped.append(kw)
 
-    return ", ".join(deduped), untranslated
+    return ", ".join(deduped), tuple(untranslated)

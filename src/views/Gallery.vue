@@ -1,7 +1,5 @@
 <template>
   <div class="gallery-shell">
-    <div class="gallery-overlay" />
-
     <AppNavbar />
 
     <main class="gallery-main">
@@ -376,12 +374,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .gallery-shell { min-height: 100vh; min-height: 100dvh; position: relative; overflow-x: hidden; }
-.gallery-overlay {
-  position: fixed; inset: 0;
-  background: linear-gradient(180deg, rgba(255,251,246,0.18), rgba(255,251,246,0.4)),
-              radial-gradient(circle at 18% 18%, rgba(205,150,86,0.15), transparent 20%);
-  pointer-events: none; z-index: 0;
-}
 
 .gallery-main { position: relative; z-index: 1; width: min(1180px, calc(100% - 2rem)); margin: 0 auto; padding: 7rem 0 4rem; }
 

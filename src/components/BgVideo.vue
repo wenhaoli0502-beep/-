@@ -17,6 +17,8 @@
     >
       <source :src="videoSrc" type="video/mp4">
     </video>
+    <!-- 全局柔光蒙版（原各页 .xxx-overlay 在此统一） -->
+    <div class="bg-overlay-tint" />
   </div>
 </template>
 
@@ -87,5 +89,14 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   opacity: 0.9;
+}
+
+.bg-overlay-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 246, 0.18), rgba(255, 251, 246, 0.4)),
+    radial-gradient(circle at 18% 18%, rgba(205, 150, 86, 0.15), transparent 20%);
+  pointer-events: none;
 }
 </style>

@@ -61,13 +61,18 @@ async def get_current_user(
     )
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
+        sub: str = payload.get("sub")
+        if sub is None:
             raise credentials_exception
-        token_data = TokenData(username=username)
     except JWTError:
         raise credentials_exception
-    user = db.query(User).filter(User.username == token_data.username).first()
+    # 新 token：sub 是 user.id（数字字符串）
+    # 旧 token：sub 是 username — 向下兼容，按 username 查
+    user = None
+    if sub.isdigit():
+        user = db.query(User).filter(User.id == int(sub)).first()
+    if user is None:
+        user = db.query(User).filter(User.username == sub).first()
     if user is None:
         raise credentials_exception
     return user

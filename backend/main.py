@@ -35,8 +35,18 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # allow_credentials=True 时 W3C 规范要求 methods/headers 不能是 wildcard。
+    # 显式列出以兼容严格 CORS 实现的浏览器。
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "Origin",
+        "X-Requested-With",
+        "X-Forwarded-For",
+        "X-Real-IP",
+    ],
 )
 
 @app.middleware("http")

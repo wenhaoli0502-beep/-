@@ -1,7 +1,5 @@
 <template>
   <div class="studio-shell" id="studio-container">
-    <div class="studio-overlay" />
-
     <AppNavbar />
 
     <!-- 历史面板 -->
@@ -85,9 +83,14 @@
                           <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
                         </svg>
                       </button>
-                      <button class="tool-btn" @click="canvas.undoDrawing" :disabled="!canvas.canUndo" title="撤销">
+                      <button class="tool-btn" @click="canvas.undoDrawing" :disabled="!canvas.canUndo" title="撤销 (Ctrl+Z)">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                        </svg>
+                      </button>
+                      <button class="tool-btn" @click="canvas.redoDrawing" :disabled="!canvas.canRedo" title="重做 (Ctrl+Y)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>
                         </svg>
                       </button>
                     </div>
@@ -163,12 +166,18 @@
 
                   <div class="tool-group generate-btn-group">
                     <button class="generate-btn" @click="gen.generateAncientStyleImage"
-                      :disabled="gen.isGenerating || !canvas.hasContent || !gen.aiReady">
+                      :disabled="gen.isGenerating || !canvas.hasContent || !gen.aiReady"
+                      title="生成 (Ctrl+Enter)">
                       <span v-if="gen.isGenerating" class="loading-spinner"/>
                       <svg v-else xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 19V5M5 12l7-7 7 7"/>
                       </svg>
-                      {{ gen.isGenerating ? '生成中...' : '生成' }}
+                      <template v-if="gen.isGenerating">
+                        {{ gen.generationProgress > 0
+                          ? `${Math.round(gen.generationProgress * 100)}%${gen.generationEta > 0 ? ` · ${Math.ceil(gen.generationEta)}s` : ''}`
+                          : '生成中...' }}
+                      </template>
+                      <template v-else>生成</template>
                     </button>
                     <div v-if="!gen.aiReady" class="ai-warning-text">AI 服务未就绪。请先启动 SD WebUI (webui.bat --api) 并确认后端连接正常。</div>
                   </div>
@@ -291,6 +300,53 @@ const setDefaultModel = (mode) => {
   gen.selectModel('sd_webui', mode === 'canvas' ? 'sd-controlnet-scribble' : 'sd-txt2img')
 }
 
+// 键盘快捷键：Ctrl+Z 撤销 / Ctrl+Y(Shift+Z) 重做 / Ctrl+Enter 生成 / Esc 关闭模态
+const onKeydown = (e) => {
+  // 输入框内不拦截（textarea/input/select/contenteditable）
+  const t = e.target
+  const isEditable = t && (
+    t.tagName === 'TEXTAREA' ||
+    t.tagName === 'INPUT' ||
+    t.tagName === 'SELECT' ||
+    t.isContentEditable
+  )
+  const mod = e.ctrlKey || e.metaKey
+
+  if (e.key === 'Escape') {
+    if (showPreview.value) { closePreview(); return }
+    if (canvas.showEditModal) { canvas.showEditModal = false; return }
+    if (canvas.showColorPanel) { canvas.showColorPanel = false; return }
+    if (canvas.menuOpen) { canvas.menuOpen = false; return }
+    return
+  }
+
+  if (isEditable && !(mod && e.key === 'Enter')) return
+
+  if (mod && e.key === 'Enter') {
+    e.preventDefault()
+    if (!gen.isGenerating && canvas.hasContent && gen.aiReady) {
+      gen.generateAncientStyleImage()
+    }
+    return
+  }
+
+  if (appMode.value !== 'canvas') return
+
+  if (mod && (e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault()
+    if (e.shiftKey) {
+      if (canvas.canRedo) canvas.redoDrawing()
+    } else {
+      if (canvas.canUndo) canvas.undoDrawing()
+    }
+    return
+  }
+  if (mod && (e.key === 'y' || e.key === 'Y')) {
+    e.preventDefault()
+    if (canvas.canRedo) canvas.redoDrawing()
+  }
+}
+
 onMounted(() => {
   gen.selectedStyle = gen.styles[0]
   rawCanvas.initCanvas()
@@ -307,24 +363,20 @@ onMounted(() => {
     gen.initAIConfig().then(() => setDefaultModel('canvas'))
   }
 
+  window.addEventListener('keydown', onKeydown)
+
   gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.6 } })
     .fromTo('.page-nav', { y: -20, opacity: 0 }, { y: 0, opacity: 1 })
 })
 
 onBeforeUnmount(() => {
   rawCanvas.cleanupCanvas()
+  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 
 <style scoped>
 .studio-shell { min-height: 100vh; min-height: 100dvh; position: relative; }
-
-.studio-overlay {
-  position: fixed; inset: 0;
-  background: linear-gradient(180deg, rgba(255,251,246,0.15), rgba(255,251,246,0.35)),
-              radial-gradient(circle at 18% 18%, rgba(205,150,86,0.15), transparent 25%);
-  pointer-events: none; z-index: 0;
-}
 
 .studio-main {
   position: relative; z-index: 1; min-height: calc(100vh - 60px);

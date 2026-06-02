@@ -21,12 +21,67 @@ import json
 import os
 import random
 import time
+from collections import OrderedDict
 from typing import Optional, Dict, Any
 
 import requests
 from PIL import Image
 
 from services.poem_translator import contains_chinese, translate_imagery
+
+
+# 检测古风模型用的关键字（统一来源，避免三处重复）
+CHINESE_MODEL_KEYWORDS = (
+    "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
+    "chinese", "gufeng", "古风", "2.5d", "ancient",
+)
+
+
+def _matches_chinese_model(name: str) -> bool:
+    name_lower = (name or "").lower()
+    return any(kw in name_lower for kw in CHINESE_MODEL_KEYWORDS)
+
+
+# 各风格的 SD 提示词（统一来源，/presets 端点直接复用）
+STYLE_PROMPTS = {
+    "ink": {
+        "name": "水墨风",
+        "positive": (
+            "<lora:MoXinV1:0.55>, shukezouma, shuimobysim, "
+            "traditional Chinese ink painting, sumi-e style, "
+            "subject clearly visible, recognizable form, "
+            "dry brush, wet ink wash, soft gradient, "
+            "rice paper texture, generous white space, "
+            "calligraphic brushwork, monochrome, elegant minimal"
+        ),
+        "negative": (
+            "oil painting, thick paint, bright colors, neon, photorealistic, 3D, "
+            "cartoon, anime, hyper detailed background, busy composition, "
+            "abstract splatter, random ink blobs, distorted"
+        ),
+    },
+    "classical": {
+        "name": "古典长卷",
+        "positive": (
+            "gongbi painting, meticulous detail, mineral colors, "
+            "gold accent, silk scroll, elaborate"
+        ),
+        "negative": "loose sketch, minimal, abstract, western art, cartoon, anime, rough",
+    },
+    "modern": {
+        "name": "现代拼贴",
+        "positive": (
+            "contemporary illustration, clean composition, elegant palette, "
+            "Chinese aesthetic"
+        ),
+        "negative": "old-fashioned, photorealistic photo, cartoon, anime, 3D render, grunge",
+    },
+    "abstract": {
+        "name": "氛围抽象",
+        "positive": "abstract ink art, flowing washes, atmospheric, zen, dreamlike, poetic",
+        "negative": "realistic, figurative, photographic, crowded, rigid geometry",
+    },
+}
 
 
 class AIImageService:
@@ -47,14 +102,16 @@ class AIImageService:
         )
         self.controlnet_module = os.getenv("CONTROLNET_MODULE", "scribble_hed")
 
-        # ── 缓存 ──
-        self.cache: dict[str, dict] = {}
-        self.cache_size = 100
+        # ── 缓存（真 LRU，存 base64 图片体积大，限制 5 条）──
+        # 命中场景：同一 prompt+草图+参数极短时间内重复提交（防抖兜底）
+        self.cache: "OrderedDict[str, dict]" = OrderedDict()
+        self.cache_size = int(os.getenv("SD_CACHE_SIZE", "5"))
 
         # ── 速率限制 ──
         self.rate_limit: dict[str, dict] = {}
         self.max_requests_per_minute = 30
         self.max_requests_per_hour = 300
+        self._last_rate_limit_sweep: float = 0.0
 
         # ── 运行时检测 ──
         self._sd_available: bool | None = None
@@ -114,13 +171,13 @@ class AIImageService:
         Returns:
             {"success": True/False, "image": "base64...", "provider": "sd_webui", ...}
         """
-        # ── 缓存检查 ──
+        # ── 缓存检查（OrderedDict.move_to_end 实现真 LRU）──
         cache_key = self._cache_key(sketch_image or "", prompt, style, params)
         if cache_key in self.cache:
             print(f"[SD] Cache hit: {cache_key[:16]}...")
-            result = self.cache[cache_key]
-            del self.cache[cache_key]
-            self.cache[cache_key] = result
+            self.cache.move_to_end(cache_key)
+            result = dict(self.cache[cache_key])
+            result["cached"] = True
             return result
 
         # ── 服务可用性检查 ──
@@ -418,11 +475,7 @@ class AIImageService:
                 model_title = data.get("sd_model_checkpoint", "")
                 self._sd_current_model = model_title
                 if model_title:
-                    model_lower = model_title.lower()
-                    if any(kw in model_lower for kw in [
-                        "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
-                        "chinese", "gufeng", "古风", "2.5d"
-                    ]):
+                    if _matches_chinese_model(model_title):
                         print(f"[SD] [OK] 古风模型已加载: {model_title}")
                     else:
                         print(f"[SD] [WARN] 未检测到古风专用模型，当前: {model_title}")
@@ -480,6 +533,34 @@ class AIImageService:
             print(f"[SD] ControlNet check failed: {e}")
         self._sd_controlnet_available = False
 
+    async def get_progress(self) -> Dict[str, Any]:
+        """代理 SD WebUI /sdapi/v1/progress 端点供前端轮询。
+
+        返回 {"progress": 0..1, "eta_seconds": float, "active": bool} 等字段。
+        SD 未运行时返回 active=False，避免前端轮询循环报错。
+        """
+        if self._sd_available is False:
+            return {"active": False, "progress": 0.0, "eta_seconds": 0.0}
+        try:
+            resp = await asyncio.to_thread(
+                requests.get,
+                f"{self.sd_webui_url}/sdapi/v1/progress",
+                params={"skip_current_image": "true"},
+                timeout=5,
+            )
+            if resp.status_code != 200:
+                return {"active": False, "progress": 0.0, "eta_seconds": 0.0}
+            data = resp.json()
+            return {
+                "active": bool(data.get("state", {}).get("job", "")) or data.get("progress", 0) > 0,
+                "progress": float(data.get("progress", 0.0) or 0.0),
+                "eta_seconds": float(data.get("eta_relative", 0.0) or 0.0),
+                "current_step": int(data.get("state", {}).get("sampling_step", 0) or 0),
+                "total_steps": int(data.get("state", {}).get("sampling_steps", 0) or 0),
+            }
+        except Exception:
+            return {"active": False, "progress": 0.0, "eta_seconds": 0.0}
+
     # ═══════════════════════════════════════════════════════════════
     # 公共查询方法
     # ═══════════════════════════════════════════════════════════════
@@ -493,12 +574,7 @@ class AIImageService:
         """返回服务状态（供前端 /api/ai/config 调用）。"""
         if self._sd_available:
             model_info = self._sd_current_model or "未知模型"
-            # 检查是否为古风专用模型
-            is_chinese_model = any(kw in (self._sd_current_model or "").lower() for kw in [
-                "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
-                "chinese", "gufeng", "古风", "2.5d"
-            ])
-            if is_chinese_model:
+            if _matches_chinese_model(self._sd_current_model or ""):
                 reason = f"古风模型已就绪: {model_info}"
             else:
                 reason = f"SD WebUI 运行中 ({self.sd_webui_url})，当前模型: {model_info}。⚠️ 建议安装国风3/墨心模型以获得最佳古风效果。"
@@ -605,13 +681,16 @@ class AIImageService:
 
     def _cache_key(self, sketch: str, prompt: str, style: str,
                    params: Optional[Dict[str, Any]]) -> str:
-        raw = f"{sketch[:100] if sketch else ''}{prompt}{style}{str(params)}"
-        return hashlib.md5(raw.encode()).hexdigest()
+        # 草图哈希用 sha1 全量（避免前 100 字节都是 PNG header 导致碰撞）
+        # params 用 sorted JSON 保证 key 稳定
+        sketch_hash = hashlib.sha1(sketch.encode()).hexdigest() if sketch else ""
+        params_str = json.dumps(params or {}, sort_keys=True, default=str)
+        raw = f"{sketch_hash}|{prompt}|{style}|{params_str}"
+        return hashlib.sha1(raw.encode()).hexdigest()
 
     def _store_in_cache(self, cache_key: str, result: Dict[str, Any]):
-        if len(self.cache) >= self.cache_size:
-            oldest = next(iter(self.cache))
-            del self.cache[oldest]
+        while len(self.cache) >= self.cache_size:
+            self.cache.popitem(last=False)  # 弹出最旧
         self.cache[cache_key] = result
 
     def _cleanup_rate_limit(self, ip: str, now: float):
@@ -619,6 +698,15 @@ class AIImageService:
             t for t in self.rate_limit[ip]["requests"]
             if now - t < 3600
         ]
+        # 全局周期清理：删除 1 小时无请求的 IP 条目，防止字典无限膨胀
+        if now - self._last_rate_limit_sweep > 300:
+            stale = [
+                ip_addr for ip_addr, data in self.rate_limit.items()
+                if not data["requests"]
+            ]
+            for ip_addr in stale:
+                del self.rate_limit[ip_addr]
+            self._last_rate_limit_sweep = now
 
     # ═══════════════════════════════════════════════════════════════
     # 图片预处理
@@ -810,11 +898,7 @@ class AIImageService:
 
     # 检测是否为古风专用模型
     def _is_chinese_model(self) -> bool:
-        m = (self._sd_current_model or "").lower()
-        return any(kw in m for kw in [
-            "guofeng", "国风", "moxin", "墨心", "shuimo", "水墨",
-            "chinese", "gufeng", "古风", "2.5d", "ancient"
-        ])
+        return _matches_chinese_model(self._sd_current_model or "")
 
     def _compose_prompt(
         self, sketch_image: Optional[str], prompt: str, style: str,
@@ -910,40 +994,10 @@ class AIImageService:
 
         针对国风3/墨心模型优化的简洁关键词。
         无用户 prompt 时注入随机古风场景。
+        风格定义统一来自模块级 STYLE_PROMPTS（router/_style_prompts 复用同一份）。
         """
-        # ── 核心风格描述（无论用户是否有输入，都会追加）──
-        # ink 预设引入 MoXin LoRA + 其专用触发词（shukezouma / shuimobysim）
-        # 模型文件: D:/sd-webui-forge/models/Lora/MoXinV1.safetensors
-        STYLES = {
-            "ink": {
-                # MoXin LoRA 调低到 0.55 — 0.8 太强会把所有画面吃成抽象泼墨
-                # 去掉了 "splash ink" 等会引发"墨花"的关键词
-                "positive": (
-                    "<lora:MoXinV1:0.55>, shukezouma, shuimobysim, "
-                    "traditional Chinese ink painting, sumi-e style, "
-                    "subject clearly visible, recognizable form, "
-                    "dry brush, wet ink wash, soft gradient, "
-                    "rice paper texture, generous white space, "
-                    "calligraphic brushwork, monochrome, elegant minimal"
-                ),
-                "negative": "oil painting, thick paint, bright colors, neon, photorealistic, 3D, cartoon, anime, hyper detailed background, busy composition, abstract splatter, random ink blobs, distorted",
-            },
-            "classical": {
-                "positive": "gongbi painting, meticulous detail, mineral colors, gold accent, silk scroll, elaborate",
-                "negative": "loose sketch, minimal, abstract, western art, cartoon, anime, rough",
-            },
-            "modern": {
-                "positive": "contemporary illustration, clean composition, elegant palette, Chinese aesthetic",
-                "negative": "old-fashioned, photorealistic photo, cartoon, anime, 3D render, grunge",
-            },
-            "abstract": {
-                "positive": "abstract ink art, flowing washes, atmospheric, zen, dreamlike, poetic",
-                "negative": "realistic, figurative, photographic, crowded, rigid geometry",
-            },
-        }
-
         if has_prompt:
-            return STYLES.get(style, STYLES["ink"])
+            return STYLE_PROMPTS.get(style, STYLE_PROMPTS["ink"])
 
         # ── 无用户输入：随机注入古风场景 ──
         SCENES = {
@@ -967,7 +1021,7 @@ class AIImageService:
             ],
         }
 
-        base = STYLES.get(style, STYLES["ink"])
+        base = STYLE_PROMPTS.get(style, STYLE_PROMPTS["ink"])
         scenes = SCENES.get(style, SCENES["ink"])
         scene = random.choice(scenes)
 

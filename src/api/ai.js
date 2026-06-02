@@ -15,6 +15,10 @@ export const aiApi = {
 
   getModels() {
     return apiClient.get('/api/ai/models')
+  },
+
+  getProgress() {
+    return apiClient.get('/api/ai/progress')
   }
 }
 
