@@ -10,7 +10,7 @@ class User(Base):
     phone = Column(String, unique=True, index=True, nullable=False)
     username = Column(String, unique=True, index=True, nullable=True)
     email = Column(String, unique=True, index=True, nullable=True)
-    hashed_password = Column(String, nullable=True)
+    hashed_password = Column(String, nullable=False)
     avatar = Column(String, nullable=True)
     bio = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)

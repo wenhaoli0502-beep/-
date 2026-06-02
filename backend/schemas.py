@@ -3,20 +3,13 @@ from typing import List, Optional, Any
 from datetime import datetime
 import json
 
-class SendCodeRequest(BaseModel):
-    phone: str
-
-class SendCodeResponse(BaseModel):
-    success: bool
-    message: str
-
 class PhoneLogin(BaseModel):
     phone: str
-    code: str
+    password: str
 
 class PhoneRegister(BaseModel):
     phone: str
-    code: str
+    password: str
     username: Optional[str] = None
 
 class UserBase(BaseModel):

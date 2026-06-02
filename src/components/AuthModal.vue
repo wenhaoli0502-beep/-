@@ -30,17 +30,20 @@
           <form class="auth-form" @submit.prevent="handleSubmit">
             <label class="form-field">
               <span>手机号</span>
-              <input type="tel" v-model.trim="formData.phone" placeholder="输入11位手机号" maxlength="11" required />
+              <input type="tel" v-model.trim="formData.phone" placeholder="输入11位手机号" maxlength="11" autocomplete="username" required />
             </label>
 
             <label class="form-field">
-              <span>验证码</span>
-              <div class="code-row">
-                <input type="text" v-model.trim="formData.code" placeholder="输入验证码" maxlength="6" class="code-input" required />
-                <button type="button" class="send-code-btn" :disabled="countdown > 0 || !formData.phone || formData.phone.length !== 11" @click="sendVerificationCode">
-                  {{ countdown > 0 ? `${countdown}s` : '获取验证码' }}
-                </button>
-              </div>
+              <span>密码</span>
+              <input
+                type="password"
+                v-model="formData.password"
+                :placeholder="mode === 'register' ? '6-64 位密码' : '输入密码'"
+                minlength="6"
+                maxlength="64"
+                :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+                required
+              />
             </label>
 
             <div v-if="errorMsg" class="error-msg">{{ errorMsg }}</div>
@@ -74,21 +77,16 @@ const { login, isLoading, error } = useUserStore()
 
 const mode = ref('login')
 const errorMsg = ref('')
-const countdown = ref(0)
-const countdownTimer = ref(null)
 const formData = ref({
   phone: '',
-  code: ''
+  password: ''
 })
+
+const PHONE_RE = /^1[3-9]\d{9}$/
 
 const resetForm = () => {
   errorMsg.value = ''
-  countdown.value = 0
-  if (countdownTimer.value) { clearInterval(countdownTimer.value); countdownTimer.value = null }
-  formData.value = {
-    phone: '',
-    code: ''
-  }
+  formData.value = { phone: '', password: '' }
 }
 
 const switchMode = (nextMode) => {
@@ -101,34 +99,15 @@ const close = () => {
   emit('close')
 }
 
-const sendVerificationCode = async () => {
-  errorMsg.value = ''
-  // 清除旧定时器防止泄漏
-  if (countdownTimer.value) { clearInterval(countdownTimer.value); countdownTimer.value = null }
-  try {
-    await authApi.sendCode(formData.value.phone)
-    countdown.value = 60
-    countdownTimer.value = setInterval(() => {
-      countdown.value--
-      if (countdown.value <= 0) {
-        clearInterval(countdownTimer.value)
-        countdownTimer.value = null
-      }
-    }, 1000)
-  } catch (err) {
-    errorMsg.value = err.message || '发送验证码失败，请重试'
-  }
-}
-
 const handleSubmit = async () => {
   errorMsg.value = ''
 
-  if (!formData.value.phone || formData.value.phone.length !== 11) {
-    errorMsg.value = '请输入有效的11位手机号'
+  if (!PHONE_RE.test(formData.value.phone)) {
+    errorMsg.value = '请输入有效的11位手机号（1[3-9] 开头）'
     return
   }
-  if (!formData.value.code || formData.value.code.length !== 6) {
-    errorMsg.value = '请输入6位验证码'
+  if (!formData.value.password || formData.value.password.length < 6 || formData.value.password.length > 64) {
+    errorMsg.value = '密码长度需为 6–64 位'
     return
   }
 
@@ -136,14 +115,14 @@ const handleSubmit = async () => {
     if (mode.value === 'login') {
       await login({
         phone: formData.value.phone,
-        code: formData.value.code
+        password: formData.value.password
       })
     } else {
       // 清除旧错误状态，防止残留 error 阻断登录
       error.value = null
       await authApi.register({
         phone: formData.value.phone,
-        code: formData.value.code
+        password: formData.value.password
       })
       if (error.value) {
         errorMsg.value = error.value
@@ -151,7 +130,7 @@ const handleSubmit = async () => {
       }
       await login({
         phone: formData.value.phone,
-        code: formData.value.code
+        password: formData.value.password
       })
     }
 
@@ -341,42 +320,6 @@ const handleSubmit = async () => {
   outline: none;
   border-color: rgba(198, 138, 60, 0.66);
   box-shadow: 0 0 0 3px rgba(198, 138, 60, 0.12);
-}
-
-.code-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.code-input {
-  flex: 1;
-}
-
-.send-code-btn {
-  flex-shrink: 0;
-  height: 44px;
-  padding: 0 0.8rem;
-  border: 1px solid #c68a3c;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.82);
-  color: #c68a3c;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.send-code-btn:hover:not(:disabled) {
-  background: #c68a3c;
-  color: #fff;
-}
-
-.send-code-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  border-color: rgba(143, 117, 87, 0.2);
-  color: #9a8a7a;
 }
 
 .error-msg {

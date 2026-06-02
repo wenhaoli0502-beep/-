@@ -1,10 +1,6 @@
 import apiClient from './client.js'
 
 export const authApi = {
-  sendCode(phone) {
-    return apiClient.post('/api/auth/send-code', { phone })
-  },
-
   login(credentials) {
     return apiClient.post('/api/auth/login', credentials).then(response => {
       if (response.access_token) {

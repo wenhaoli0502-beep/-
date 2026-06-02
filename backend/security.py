@@ -31,7 +31,10 @@ else:
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# 使用 pbkdf2_sha256：纯 Python 实现，避免 passlib + bcrypt 5.x 自检不兼容
+# （bcrypt 5 拒绝 >72 字节密码，而 passlib 1.7 的内部 detect_wrap_bug 用了长测试密码）
+# 同时把 bcrypt 列为 deprecated，使老 hash 仍可验证（向下兼容历史用户）
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
 security = HTTPBearer()
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
