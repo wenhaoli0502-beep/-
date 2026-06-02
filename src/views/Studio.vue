@@ -51,6 +51,11 @@
           <div class="studio-layout">
             <div class="studio-left">
               <div class="canvas-wrapper">
+                <!-- AI 未就绪警告（独占一行，避免挤占工具栏） -->
+                <div v-if="!gen.aiReady" class="ai-warning-banner">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  AI 服务未就绪，请先启动 SD WebUI (webui.bat --api)
+                </div>
                 <!-- 工具栏 -->
                 <div class="canvas-toolbar">
                   <div class="brush-tools">
@@ -167,7 +172,7 @@
                   <div class="tool-group generate-btn-group">
                     <button class="generate-btn" @click="gen.generateAncientStyleImage"
                       :disabled="gen.isGenerating || !canvas.hasContent || !gen.aiReady"
-                      title="生成 (Ctrl+Enter)">
+                      :title="!gen.aiReady ? 'AI 服务未就绪' : '生成 (Ctrl+Enter)'">
                       <span v-if="gen.isGenerating" class="loading-spinner"/>
                       <svg v-else xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 19V5M5 12l7-7 7 7"/>
@@ -179,7 +184,6 @@
                       </template>
                       <template v-else>生成</template>
                     </button>
-                    <div v-if="!gen.aiReady" class="ai-warning-text">AI 服务未就绪。请先启动 SD WebUI (webui.bat --api) 并确认后端连接正常。</div>
                   </div>
                 </div>
 
@@ -577,7 +581,13 @@ onBeforeUnmount(() => {
 }
 .model-display-inline svg { color: var(--color-primary); flex-shrink: 0; }
 
-.ai-warning-text { font-size: 0.72rem; color: #b45309; max-width: 200px; text-align: right; }
+.ai-warning-banner {
+  display: flex; align-items: center; gap: 0.4rem;
+  padding: 0.5rem 0.85rem; background: rgba(254, 243, 199, 0.92);
+  color: #92400e; font-size: 0.78rem; font-weight: 500;
+  border-bottom: 1px solid rgba(180, 83, 9, 0.2);
+}
+.ai-warning-banner svg { flex-shrink: 0; color: #b45309; }
 
 .loading-spinner { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

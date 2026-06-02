@@ -80,6 +80,25 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={"detail": "数据验证错误", "errors": exc.errors()}
     )
 
+# 启动时确保数据库表存在并幂等灌入种子数据
+# （否则 /api/learning /api/gallery /api/resources 会因表不存在而 500）
+@app.on_event("startup")
+def _ensure_seed_data():
+    if os.getenv("SKIP_AUTO_SEED", "").lower() == "true":
+        return
+    try:
+        from database import Base, engine
+        Base.metadata.create_all(bind=engine)
+        from seed.learning import seed as seed_learning
+        from seed.gallery import seed as seed_gallery
+        from seed.resources import seed as seed_resources
+        seed_learning()
+        seed_gallery()
+        seed_resources()
+    except Exception as exc:  # 启动失败不该 crash 整个 app
+        logger.warning(f"自动 seed 失败（可忽略）: {exc}")
+
+
 @app.get("/")
 async def root():
     return {"message": "诗词绘画辅助系统 API", "version": "1.0.0", "docs": "/docs"}
