@@ -246,7 +246,7 @@ export default { name: 'StudioPage' }
 </script>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref, nextTick } from 'vue'
+import { onMounted, onBeforeUnmount, reactive, ref, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { aiApi } from '../api'
 import AppNavbar from '../components/AppNavbar.vue'
@@ -259,6 +259,17 @@ import { useChat } from '../composables/useChat'
 
 const route = useRoute()
 const appMode = ref('canvas')
+
+// ── 关键修复：模式切换时 canvas 用 v-if 会卸载/重挂，新 DOM 必须重新初始化
+// 否则 buffer 永远停留在初始尺寸，光标/笔触失同步
+watch(appMode, async (mode) => {
+  if (mode !== 'canvas') return
+  // 等 DOM 重挂完成
+  await nextTick()
+  await new Promise(r => requestAnimationFrame(r))
+  rawCanvas.initCanvas()
+  rawCanvas.setupResizeObserver()
+})
 
 const showPreview = ref(false)
 const previewImage = ref('')
