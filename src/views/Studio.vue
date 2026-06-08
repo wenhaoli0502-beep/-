@@ -246,7 +246,6 @@ export default { name: 'StudioPage' }
 <script setup>
 import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { gsap } from 'gsap'
 import { aiApi } from '../api'
 import AppNavbar from '../components/AppNavbar.vue'
 import EditModal from '../components/EditModal.vue'
@@ -344,9 +343,7 @@ onMounted(() => {
   }
 
   window.addEventListener('keydown', onKeydown)
-
-  gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.6 } })
-    .fromTo('.page-nav', { y: -20, opacity: 0 }, { y: 0, opacity: 1 })
+  // 不对 .page-nav 做入场动画 —— navbar 是 App 级常驻组件，闪烁会影响切换体验
 })
 
 onBeforeUnmount(() => {
@@ -440,7 +437,7 @@ onBeforeUnmount(() => {
 .collapsible-menu { position: relative; display: flex; align-items: center; flex: 0 0 auto; z-index: 15; }
 .menu-toggle { padding: 6px 12px; border: 1px solid var(--border-color-strong); border-radius: var(--radius-3xl); background: var(--bg-glass); cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 14px; transition: all var(--transition-base); color: var(--color-text-secondary); white-space: nowrap; }
 .menu-toggle:hover { background: var(--bg-card-solid); border-color: rgba(143, 117, 87, 0.25); }
-.menu-content { position: absolute; top: 100%; left: 0; min-width: 150px; margin-top: 0.5rem; background: var(--bg-card-solid); border: 1px solid var(--border-color-strong); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(55,42,27,0.12); backdrop-filter: blur(10px); z-index: 50; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: all var(--transition-base); padding: 0.5rem 0; display: flex; flex-direction: column; }
+.menu-content { position: absolute; top: 100%; left: 0; min-width: 220px; margin-top: 0.5rem; background: var(--bg-card-solid); border: 1px solid var(--border-color-strong); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(55,42,27,0.12); backdrop-filter: blur(10px); z-index: 50; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: all var(--transition-base); padding: 0.5rem 0; display: flex; flex-direction: column; }
 .menu-content.open { opacity: 1; visibility: visible; transform: translateY(0); }
 .menu-text { font-size: 0.85rem; font-weight: 500; }
 
@@ -548,14 +545,18 @@ onBeforeUnmount(() => {
 .menu-label { font-size: 0.7rem; color: var(--color-text-accent); padding: 0.3rem 0.5rem 0.1rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .model-display-inline {
   display: flex; align-items: center; gap: 0.45rem;
-  padding: 0.4rem 0.65rem;
+  margin: 0 0.5rem;
+  padding: 0.4rem 0.6rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-glass-light);
   color: var(--color-text-secondary);
-  font-size: 0.82rem; font-weight: 500;
+  font-size: 0.78rem; font-weight: 500;
+  /* 允许文字换行而不是被裁掉 */
+  white-space: normal; word-break: break-word; line-height: 1.3;
 }
 .model-display-inline svg { color: var(--color-primary); flex-shrink: 0; }
+.model-display-inline > span { flex: 1; min-width: 0; }
 
 .ai-warning-banner {
   display: flex; align-items: center; gap: 0.4rem;

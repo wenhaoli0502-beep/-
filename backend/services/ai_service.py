@@ -698,11 +698,13 @@ class AIImageService:
             t for t in self.rate_limit[ip]["requests"]
             if now - t < 3600
         ]
-        # 全局周期清理：删除 1 小时无请求的 IP 条目，防止字典无限膨胀
+        # 全局周期清理：删除 1 小时无请求的 IP 条目，防止字典无限膨胀。
+        # 关键：跳过当前 ip — 它在 check_rate_limit 顶部刚被初始化为空 list，
+        # 若不跳过会被立即删掉，导致 check_rate_limit 后续访问 KeyError。
         if now - self._last_rate_limit_sweep > 300:
             stale = [
                 ip_addr for ip_addr, data in self.rate_limit.items()
-                if not data["requests"]
+                if ip_addr != ip and not data["requests"]
             ]
             for ip_addr in stale:
                 del self.rate_limit[ip_addr]
