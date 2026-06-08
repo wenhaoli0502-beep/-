@@ -378,7 +378,7 @@ COMPOUND_IMAGERY: dict[str, str] = {
     "渔灯": "fishing lantern",
 
     # 人物补充
-    "蓑笠翁": "old fisherman in straw cloak and bamboo hat",
+    "蓑笠翁": "old fisherman in straw raincoat",
     "披蓑": "wearing straw cloak",
     "独钓": "fishing alone",
     "钓鱼": "fishing",
@@ -723,6 +723,279 @@ COMPOUND_IMAGERY: dict[str, str] = {
     "良辰": "auspicious moment",
     "佳期": "appointed time",
     "归期": "time of return",
+
+    # ─── v4 补漏：测试发现的高频缺漏 ───
+    "客舍": "traveler's inn",
+    "知己": "soulmate friend",
+    "比邻": "as close as neighbors",
+    "知音": "soulmate listener",
+    "故友": "old friend",
+    "情谊": "deep friendship bond",
+    "秋思": "autumn longing thoughts",
+    "春思": "spring longing thoughts",
+    "夏思": "summer reverie",
+    "冬思": "winter musing",
+    "乡思": "homesickness yearning",
+    "乡愁": "nostalgia for home",
+    "怀古": "remembering antiquity",
+    "悼亡": "mourning the departed",
+    "沙场": "desert battlefield",
+    "战场": "battlefield",
+    "征战": "military campaign",
+    "战袍": "warrior's battle robe",
+    "甲胄": "armor and helmet",
+    "金甲": "golden armor",
+    "铁甲": "iron armor",
+    "戎马": "warhorse and weapons",
+    "弯弓": "drawn bow ready",
+    "射雕": "shooting eagles archer",
+    "朝雨": "morning rain",
+    "暮雨": "evening rain",
+    "夜雨": "night rain",
+    "梅雨": "plum rain season",
+    "微雨": "light drizzle",
+    "斜雨": "slanting rain",
+    "晨雾": "morning fog",
+    "暮雾": "evening fog",
+    "薄雾": "thin mist",
+    "浓雾": "thick fog",
+    "云雾": "clouds and fog",
+    "断魂": "lost soul melancholy",
+    "销魂": "soul-melting longing",
+    "忘归": "forgetting to return",
+    "怅望": "gazing with melancholy",
+    "凝眸": "fixed gaze",
+    "凝望": "intent gaze",
+    "回望": "looking back",
+    "回眸": "glance back",
+    "举目": "raising gaze",
+    "极目": "gazing to the limit",
+    "纵目": "letting gaze roam",
+
+    # ─── v4 主题包：送别 ───
+    "折柳": "breaking willow for farewell",
+    "长亭": "long pavilion for parting",
+    "短亭": "small farewell pavilion",
+    "灞桥": "Baqiao bridge of farewell",
+    "渭城": "Wei city farewell",
+    "阳关": "Yang Pass western frontier",
+    "送别": "farewell parting scene",
+    "离愁": "sorrow of parting",
+    "别恨": "regret of separation",
+    "离思": "longing after parting",
+    "客愁": "traveler's melancholy",
+    "羁旅": "wandering far from home",
+    "归途": "homeward journey",
+    "天涯": "remote ends of earth",
+    "海角": "remote edge of sea",
+    "归雁": "homeward-flying geese",
+    "南雁": "southbound geese",
+    "鸿书": "letter carried by goose",
+    "尺素": "silk letter",
+    "锦书": "brocade love letter",
+    "驿路": "post road for messengers",
+    "马蹄": "horse hooves trotting",
+    "归骑": "returning rider",
+    "客舟": "traveler's boat",
+    "客船": "passenger boat",
+    "客馆": "traveler's inn",
+
+    # ─── v4 主题包：边塞 ───
+    "塞外": "beyond the frontier",
+    "塞北": "northern frontier",
+    "塞上": "frontier wall",
+    "边关": "frontier pass",
+    "边城": "frontier town",
+    "边声": "frontier sounds horns and drums",
+    "羌笛": "Qiang flute frontier music",
+    "胡笳": "barbarian reed pipe",
+    "胡马": "barbarian horse",
+    "胡天": "northern sky",
+    "戎装": "military armor",
+    "铁衣": "iron armor",
+    "铁马": "iron-armored war horse",
+    "戈矛": "halberds and spears",
+    "金戈铁马": "metal halberds and iron horses war",
+    "烽火": "beacon fires of war",
+    "烽烟": "smoke of beacon fires",
+    "狼烟": "wolf-dung smoke alarm",
+    "战鼓": "war drums",
+    "号角": "battle horn",
+    "瀚海": "vast desert sea",
+    "戈壁": "Gobi desert",
+    "玉关": "Jade Pass western frontier",
+    "玉门": "Jade Gate Pass",
+    "阴山": "Yin mountain northern border",
+    "天山": "Tianshan mountain range",
+    "楼兰": "Loulan ancient kingdom",
+    "敦煌": "Dunhuang oasis",
+    "凉州": "Liangzhou frontier",
+    "燕然": "Yanran mountain",
+    "受降": "accepting surrender",
+
+    # ─── v4 主题包：节令 / 民俗 ───
+    "清明": "Qingming tomb-sweeping festival",
+    "寒食": "Cold Food Festival",
+    "端午": "Dragon Boat Festival",
+    "七夕": "Qixi star-lovers night",
+    "重阳": "Double Ninth festival in autumn",
+    "中秋": "Mid-Autumn full moon festival",
+    "元宵": "Lantern Festival full moon night",
+    "上元": "Shangyuan lantern festival",
+    "除夕": "Lunar New Year's eve",
+    "新年": "new year",
+    "立春": "Beginning of Spring solar term",
+    "惊蛰": "Awakening of Insects spring",
+    "谷雨": "Grain Rain spring",
+    "立夏": "Beginning of Summer",
+    "夏至": "Summer Solstice longest day",
+    "立秋": "Beginning of Autumn",
+    "白露": "White Dew autumn solar term",
+    "秋分": "Autumn Equinox",
+    "寒露": "Cold Dew late autumn",
+    "霜降": "First Frost late autumn",
+    "立冬": "Beginning of Winter",
+    "冬至": "Winter Solstice longest night",
+    "大寒": "Great Cold midwinter",
+
+    # ─── v4 主题包：闺怨 / 思妇 ───
+    "闺中": "boudoir bedchamber",
+    "深闺": "secluded inner chamber",
+    "兰房": "fragrant lady's room",
+    "罗帐": "silk gauze bed curtain",
+    "罗衾": "silk quilt",
+    "锦帐": "brocade canopy",
+    "妆台": "vanity dressing table",
+    "妆镜": "make-up mirror",
+    "粉黛": "powder and brow paint",
+    "红颜": "rosy-cheeked beauty",
+    "蛾眉": "moth-shaped brows beauty",
+    "明眸": "bright eyes",
+    "皓齿": "white teeth beauty",
+    "丹唇": "red lips",
+    "纤腰": "slender waist",
+    "玉手": "jade-white hands",
+    "莲步": "lotus-step graceful walk",
+    "倚窗": "leaning by window",
+    "凭窗": "by the window",
+    "深院": "deep secluded courtyard",
+    "庭院深深": "deep deep courtyards",
+    "幽窗": "secluded window",
+    "回廊": "winding corridor",
+    "九曲": "nine bends winding",
+    "孤枕": "lonely pillow",
+    "残烛": "burnt-down candle",
+    "红烛": "red wedding candle",
+    "银烛": "silver candlestick",
+    "银釭": "silver lamp",
+    "晓妆": "morning makeup",
+
+    # ─── v4 主题包：经典固定搭配 ───
+    "青山绿水": "blue mountains and green waters",
+    "绿水青山": "lush green waters and mountains",
+    "山清水秀": "clear mountains pretty waters",
+    "桃红柳绿": "pink peach and green willow",
+    "杨柳依依": "swaying graceful willow branches",
+    "梨花带雨": "pear blossoms bearing rain",
+    "落英缤纷": "tumbling falling petals",
+    "繁花似锦": "flowers bright as brocade",
+    "百花齐放": "hundred flowers all blooming",
+    "千花万朵": "thousands of flowers",
+    "杏花春雨": "apricot blossoms in spring rain",
+    "杨柳春风": "willow branches in spring breeze",
+    "烟花柳巷": "misty blossom willow lanes",
+    "明月清风": "bright moon and clear breeze",
+    "清风明月": "clear breeze and bright moon",
+    "山高水长": "tall mountains and long rivers",
+    "山高水低": "uneven mountains and waters",
+    "天高地厚": "vast sky and deep earth",
+    "风花雪月": "wind flower snow moon classical scenery",
+    "鸟语花香": "birdsong amid fragrant flowers",
+    "百鸟争鸣": "hundred birds singing competitively",
+    "万籁俱寂": "all sounds totally silent",
+    "万家灯火": "ten thousand homes lanterns lit",
+    "灯火阑珊": "lanterns dimming nearly out",
+    "金风玉露": "golden autumn wind and jade dew",
+    "湖光山色": "lake luminosity and mountain hues",
+    "山光水色": "mountain light and water tones",
+    "落霞孤鹜": "sunset glow and lone wild duck",
+    "秋水长天": "autumn waters with endless sky",
+    "落日余晖": "sunset lingering glow",
+    "金乌": "golden crow sun",
+    "玉兔": "jade rabbit moon",
+    "银河": "Milky Way silver river",
+    "彩虹": "rainbow",
+    "蓬莱": "Penglai immortal island",
+    "瀛洲": "Yingzhou mythic isle",
+
+    # ─── v4 主题包：佛道隐逸 ───
+    "禅院": "Zen temple courtyard",
+    "古刹": "ancient temple",
+    "佛寺": "Buddhist temple",
+    "梵音": "Buddhist chanting",
+    "钟磬": "temple bells and chimes",
+    "袈裟": "monk's saffron robe",
+    "蒲团": "meditation cushion",
+    "莲台": "lotus seat throne",
+    "经卷": "Buddhist scroll sutra",
+    "香炉": "incense burner",
+    "青烟": "rising green smoke incense",
+    "袅袅": "rising curling smoke",
+    "云水": "drifting clouds and waters wandering",
+    "云游": "wandering as clouds",
+    "采药": "gathering medicinal herbs",
+    "炼丹": "alchemical elixir refinement",
+    "鹤发": "white crane-feather hair sage",
+    "童颜": "youthful face",
+    "羽衣": "feather robe of immortals",
+    "瑶池": "Jade Pool of Queen Mother",
+
+    # ─── v4 主题包：历史 / 地名典故 ───
+    "金陵": "Jinling ancient Nanjing capital",
+    "长安": "Chang'an Tang capital",
+    "洛阳": "Luoyang ancient capital",
+    "汴京": "Bianjing Song capital",
+    "临安": "Lin'an Hangzhou Song capital",
+    "苏州": "Suzhou garden city",
+    "杭州": "Hangzhou West Lake city",
+    "西湖": "West Lake",
+    "庐山": "Mount Lu",
+    "黄山": "Yellow Mountain",
+    "泰山": "Mount Tai",
+    "华山": "Mount Hua",
+    "嵩山": "Mount Song",
+    "衡山": "Mount Heng south sacred peak",
+    "峨眉": "Emei Mountain",
+    "武当": "Wudang Mountain",
+    "秦岭": "Qinling mountains",
+    "巫山": "Wushan with twelve peaks",
+    "三峡": "Three Gorges of Yangtze",
+    "赤壁": "Red Cliff of Three Kingdoms",
+    "乌江": "Wu River of Xiang Yu",
+    "汨罗": "Miluo river of Qu Yuan",
+    "沧浪": "Canglang river clear waves",
+    "潇湘": "Xiao-Xiang rivers",
+
+    # ─── v4 主题包：劳动 / 农耕 ───
+    "耕田": "ploughing the fields",
+    "插秧": "transplanting rice seedlings",
+    "稻田": "rice paddy field",
+    "麦田": "wheat field",
+    "桑田": "mulberry field",
+    "采桑": "picking mulberry leaves",
+    "采茶": "picking tea leaves",
+    "采菱": "picking water chestnuts",
+    "采莲": "picking lotus seeds",
+    "采菊": "picking chrysanthemums",
+    "浣纱": "washing silk by stream",
+    "捣衣": "pounding silk fabric",
+    "织锦": "weaving brocade",
+    "牧羊": "shepherding sheep",
+    "牧牛": "tending cattle",
+    "渔翁": "old fisherman",
+    "樵夫": "woodcutter",
+    "舟子": "boatman",
+    "船家": "boater's family",
 
     # 水面光影意象（古诗常见组合）
     "潋滟": "rippling shimmering water surface",
@@ -1180,17 +1453,23 @@ def translate_imagery(text: str) -> Tuple[str, list[str]]:
     return translated, list(untranslated_tuple)
 
 
+# 性能优化：算长度边界一次（不再每次调用 sorted 全词表）
+_MAX_COMPOUND_LEN = max(len(k) for k in COMPOUND_IMAGERY.keys()) if COMPOUND_IMAGERY else 1
+# 输出意象上限 — CLIP 77 token 限制下，超过 10 个词加风格预设会被截断。
+# 经验值 8：保留最具画面感的前 8 个意象。
+_MAX_OUTPUT_KEYWORDS = 8
+
+
 @lru_cache(maxsize=512)
 def _translate_imagery_cached(text: str) -> Tuple[str, tuple]:
-    """缓存友好的内部实现 — 返回元组以便 lru_cache 哈希。"""
+    """缓存友好的内部实现 — 返回元组以便 lru_cache 哈希。
 
-    # 编译多字词表（按长度倒序，最长优先匹配）
-    compound_sorted = sorted(COMPOUND_IMAGERY.keys(), key=len, reverse=True)
-
+    算法：每个位置只查 O(MAX_LEN) 次 hashmap，而不是 O(总词数) 次 startswith。
+    """
     keywords: list[str] = []
     untranslated: list[str] = []
 
-    # 把连续的非中文片段累积起来作为整体保留
+    # 累积连续非中文片段作为整体保留
     eng_buffer: list[str] = []
 
     def flush_eng():
@@ -1208,8 +1487,7 @@ def _translate_imagery_cached(text: str) -> Tuple[str, tuple]:
         # 非中文：累积到 buffer
         if not _CHINESE_RE.match(ch):
             if ch in SKIP_CHARS:
-                # 中文标点视为分隔符
-                flush_eng()
+                flush_eng()  # 中文标点视为分隔符
             else:
                 eng_buffer.append(ch)
             i += 1
@@ -1218,15 +1496,19 @@ def _translate_imagery_cached(text: str) -> Tuple[str, tuple]:
         # 中文：先 flush 英文 buffer
         flush_eng()
 
-        # 尝试多字词最长匹配（在 skip 之前，否则会把"春风"这种以"春"开头的 compound 误跳）
-        matched = False
-        for word in compound_sorted:
-            if text.startswith(word, i):
-                keywords.append(COMPOUND_IMAGERY[word])
-                i += len(word)
-                matched = True
+        # 多字词最长优先匹配（O(MAX_LEN) 个 hashmap lookup）
+        matched_len = 0
+        matched_translation = None
+        max_try = min(_MAX_COMPOUND_LEN, n - i)
+        for L in range(max_try, 1, -1):
+            candidate = text[i:i + L]
+            if candidate in COMPOUND_IMAGERY:
+                matched_translation = COMPOUND_IMAGERY[candidate]
+                matched_len = L
                 break
-        if matched:
+        if matched_translation is not None:
+            keywords.append(matched_translation)
+            i += matched_len
             continue
 
         # 单字匹配
@@ -1254,5 +1536,9 @@ def _translate_imagery_cached(text: str) -> Tuple[str, tuple]:
         if kw_norm and kw_norm not in seen:
             seen.add(kw_norm)
             deduped.append(kw)
+
+    # 上限 — 防 CLIP token 超限。取前 N 个（输入顺序，前面的意象更被诗作者强调）
+    if len(deduped) > _MAX_OUTPUT_KEYWORDS:
+        deduped = deduped[:_MAX_OUTPUT_KEYWORDS]
 
     return ", ".join(deduped), tuple(untranslated)
