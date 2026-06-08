@@ -46,18 +46,24 @@ def _matches_chinese_model(name: str) -> bool:
 STYLE_PROMPTS = {
     "ink": {
         "name": "水墨风",
+        # 现代水彩国风山水（参考首页 bgc1-4）：冷青/靛蓝、多层雾气、倒影、大量留白
+        # MoXin LoRA 降到 0.25 — 给笔触感但不抢主导
         "positive": (
-            "<lora:MoXinV1:0.55>, shukezouma, shuimobysim, "
-            "traditional Chinese ink painting, sumi-e style, "
-            "subject clearly visible, recognizable form, "
-            "dry brush, wet ink wash, soft gradient, "
-            "rice paper texture, generous white space, "
-            "calligraphic brushwork, monochrome, elegant minimal"
+            "<lora:MoXinV1:0.25>, "
+            "contemporary Chinese watercolor landscape, 国风水彩山水, "
+            "layered misty mountains, atmospheric perspective, "
+            "soft indigo and cool blue tones, light watercolor wash, "
+            "calm water with mirror-like reflection, generous white space, "
+            "minimalist composition, subtle ink outline, "
+            "delicate brushwork, ethereal mist and fog, "
+            "serene poetic atmosphere, elegant traditional Chinese aesthetic"
         ),
         "negative": (
-            "oil painting, thick paint, bright colors, neon, photorealistic, 3D, "
-            "cartoon, anime, hyper detailed background, busy composition, "
-            "abstract splatter, random ink blobs, distorted"
+            "oil painting, thick paint, heavy paint texture, "
+            "neon colors, saturated, photorealistic, 3D render, cartoon, anime, "
+            "(monochrome:1.2), (pure black and white:1.2), "
+            "abstract splatter, random ink blobs, distorted, "
+            "busy composition, modern building, technology, urban"
         ),
     },
     "classical": {
@@ -841,10 +847,13 @@ class AIImageService:
 
     # 排除人物的负向（仅当 prompt 没有人物意象时启用）
     # 用于对抗 GuoFeng3 等"国风二次元"模型默认偏向画仕女/人物的 bias
+    # 用 SD WebUI 权重语法 (kw:N) 加强 — GuoFeng3 偏向画仕女，普通权重压不住。
+    # 1.4-1.6 是经验区间，再高画面会崩。
     NO_HUMAN_NEGATIVE = (
-        "person, people, human, man, woman, girl, boy, child, "
-        "face, portrait, anime character, hanfu girl, figure, "
-        "anatomy, hands, fingers"
+        "(person:1.5), (people:1.5), (human:1.5), (woman:1.6), (girl:1.6), "
+        "(hanfu:1.5), (hanfu girl:1.6), (lady:1.5), (figure:1.4), "
+        "(face:1.4), (portrait:1.4), (anime character:1.4), "
+        "man, boy, child, anatomy, hands, fingers"
     )
 
     # 翻译后出现这些英文关键词意味着 prompt 有人物意象，不应排除人物
@@ -878,6 +887,12 @@ class AIImageService:
         "house":    "traditional Chinese dwelling, tiled roof, garden, peaceful",
         "bridge":   "arched stone bridge, over water, traditional design",
         "pagoda":   "tall pagoda, multiple eaves, vertical composition",
+        "grass":    "vast grassland, swaying grass, golden plain, expansive meadow, horizon",
+        "grassland": "endless prairie, wild grass swaying, golden meadow, expansive plain",
+        "plain":    "vast open plain, golden grasses, distant horizon, expansive landscape",
+        "wilderness": "wild untamed landscape, scattered vegetation, open vista",
+        "withered": "withered yellow grass, sparse foliage, autumn melancholy, dry earth tones",
+        "flourishing": "verdant lush growth, abundant greenery, vital life force",
     }
 
     def _enrich_sparse_prompt(self, translated: str) -> str:
@@ -949,7 +964,8 @@ class AIImageService:
         if has_people:
             landscape_anchor = "traditional Chinese painting, classical scene"
         else:
-            landscape_anchor = "Chinese landscape painting, no human, pure scenery, mountain water nature"
+            # 用 SD 权重语法强力锚定纯山水；GuoFeng3 默认偏好仕女，需重权强压
+            landscape_anchor = "(Chinese landscape painting:1.3), (pure scenery:1.4), (no people:1.5), mountain water nature, empty composition"
 
         prompt_segment = f"{prompt_text}, " if has_user_prompt else ""
 

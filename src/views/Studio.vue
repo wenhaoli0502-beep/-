@@ -83,14 +83,15 @@
                     </div>
                   </div>
 
-                  <div class="collapsible-menu">
-                    <button class="menu-toggle" @click="canvas.toggleMenu">
+                  <div class="collapsible-menu" ref="menuWrapperRef">
+                    <button class="menu-toggle" @click="onToggleMenu">
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
                       </svg>
                       <span class="menu-text">{{ canvas.menuOpen ? '收起' : '更多' }}</span>
                     </button>
-                    <div class="menu-content" :class="{ open: canvas.menuOpen }">
+                    <Teleport to="body">
+                    <div v-if="canvas.menuOpen" class="menu-content open menu-floating" :style="menuFloatStyle">
                       <div class="menu-label">当前模型</div>
                       <div class="model-display-inline">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10"/></svg>
@@ -117,6 +118,7 @@
                         <button class="param-reset-btn" @click="gen.advancedSteps = null; gen.advancedCfg = null; gen.advancedDenoising = null">重置为预设值</button>
                       </div>
                     </div>
+                    </Teleport>
                   </div>
 
                   <!-- 风格选择器 -->
@@ -244,7 +246,7 @@ export default { name: 'StudioPage' }
 </script>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+import { onMounted, onBeforeUnmount, reactive, ref, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { aiApi } from '../api'
 import AppNavbar from '../components/AppNavbar.vue'
@@ -272,6 +274,40 @@ const gen = reactive(rawGen)
 const chat = reactive(rawChat)
 
 const drawingCanvas = rawCanvas.drawingCanvas
+
+// ── "更多"菜单：Teleport 到 body 避开祖先 overflow:hidden，按按钮位置动态浮动 ──
+const menuWrapperRef = ref(null)
+const menuFloatStyle = ref({})
+
+const updateMenuPosition = () => {
+  const el = menuWrapperRef.value
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  // 弹在按钮下方，与按钮左对齐；溢出右侧时改为右对齐
+  const menuWidth = 240
+  const overflowRight = r.left + menuWidth - window.innerWidth + 16
+  const left = overflowRight > 0 ? Math.max(8, r.right - menuWidth) : r.left
+  menuFloatStyle.value = {
+    position: 'fixed',
+    top: `${r.bottom + 8}px`,
+    left: `${left}px`,
+    zIndex: 100,
+  }
+}
+
+const onToggleMenu = () => {
+  canvas.toggleMenu()
+  if (canvas.menuOpen) nextTick(updateMenuPosition)
+}
+
+const onDocClick = (e) => {
+  if (!canvas.menuOpen) return
+  const wrapper = menuWrapperRef.value
+  if (wrapper && wrapper.contains(e.target)) return
+  // 浮动菜单在 body 上，要按 class 排除
+  if (e.target.closest && e.target.closest('.menu-floating')) return
+  canvas.menuOpen = false
+}
 
 const returnToDrawing = () => { canvas.showEditModal = false; gen.generatedImage = null }
 
@@ -343,12 +379,19 @@ onMounted(() => {
   }
 
   window.addEventListener('keydown', onKeydown)
+  // 浮动菜单事件
+  window.addEventListener('scroll', updateMenuPosition, true)
+  window.addEventListener('resize', updateMenuPosition)
+  document.addEventListener('mousedown', onDocClick)
   // 不对 .page-nav 做入场动画 —— navbar 是 App 级常驻组件，闪烁会影响切换体验
 })
 
 onBeforeUnmount(() => {
   rawCanvas.cleanupCanvas()
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('scroll', updateMenuPosition, true)
+  window.removeEventListener('resize', updateMenuPosition)
+  document.removeEventListener('mousedown', onDocClick)
 })
 </script>
 
