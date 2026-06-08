@@ -79,10 +79,11 @@ const goToStudioWithPoem = (poem) => {
 }
 
 onMounted(() => {
+  // 注意：不要对 .page-nav 做入场动画 —— 它是 App 级常驻组件，
+  // 切换路由时会被 yank 到 opacity:0 然后再渐入，造成 navbar 闪烁
   gsap
     .timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
-    .fromTo('.page-nav', { y: -30, opacity: 0 }, { y: 0, opacity: 1 })
-    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.45')
+    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
     .fromTo('.entry-card', { y: 30, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
     .fromTo('.scroll-indicator', { y: 30, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.25')
 })

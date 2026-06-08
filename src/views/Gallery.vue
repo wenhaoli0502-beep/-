@@ -180,7 +180,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue'
 import { gsap } from 'gsap'
 import { useRouter } from 'vue-router'
 import { galleryApi } from '../api'
@@ -358,12 +358,19 @@ function goToStudio(poem) {
 }
 
 // ── 生命周期 ──
-onMounted(() => {
-  loadPoems()
+onMounted(async () => {
+  // 静态元素先动画，避免与 loadPoems 的 await 抢同步窗口
   gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
     .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
     .fromTo('.filter-section', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
-    .fromTo('.poem-card', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.08 }, '-=0.35')
+
+  await loadPoems()
+  await nextTick()
+  gsap.fromTo(
+    '.poem-card',
+    { y: 30, opacity: 0 },
+    { y: 0, opacity: 1, stagger: 0.08, duration: 0.7, ease: 'power3.out' }
+  )
 })
 
 onBeforeUnmount(() => {

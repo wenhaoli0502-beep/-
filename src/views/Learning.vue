@@ -143,7 +143,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import AppNavbar from '../components/AppNavbar.vue'
 import { learningApi } from '../api'
@@ -189,6 +189,12 @@ const shareNote = () => { window.$toast?.success('笔记已分享到学习社区
 watch(poem, (p) => { if (p) selectedImagery.value = p.imageryItems[0] ?? null })
 
 onMounted(async () => {
+  // 静态元素的入场动画：必须在 await 之前同步触发，
+  // 否则浏览器会先 paint 出"正常位置"再被 GSAP yank 到 fromVars，造成抖动
+  gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
+    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
+    .fromTo('.stats-overview', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
+
   try {
     poems.value = await learningApi.getPoems()
     if (poems.value.length) {
@@ -199,10 +205,10 @@ onMounted(async () => {
     console.warn('[Learning] 加载诗词失败，使用空列表', e)
   }
 
+  // 数据就绪 → 等 Vue 把 v-if 控制的 panel 渲染到 DOM → 再播放面板入场动画
+  await nextTick()
   gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
-    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
-    .fromTo('.stats-overview', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
-    .fromTo('.poem-panel', { x: -24, opacity: 0 }, { x: 0, opacity: 1 }, '-=0.35')
+    .fromTo('.poem-panel', { x: -24, opacity: 0 }, { x: 0, opacity: 1 })
     .fromTo('.visual-panel', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.45')
     .fromTo('.study-panel', { x: 24, opacity: 0 }, { x: 0, opacity: 1 }, '-=0.45')
 })

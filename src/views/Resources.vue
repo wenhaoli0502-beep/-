@@ -136,7 +136,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { gsap } from 'gsap'
 import AppNavbar from '../components/AppNavbar.vue'
 import { resourcesApi } from '../api'
@@ -217,18 +217,26 @@ const shareResource = async (r) => {
 const resetFilters = () => { searchQuery.value = ''; selectedCategory.value = '全部'; selectedTags.value = []; filterLevel.value = ''; sortBy.value = 'newest' }
 
 onMounted(async () => {
+  // 静态元素的入场动画：必须在 await 之前同步触发，避免抖动（详见 Learning.vue 注释）
+  gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
+    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
+    .fromTo('.stats-overview', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
+    .fromTo('.category-nav', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
+    .fromTo('.filter-bar', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
+
   try {
     resources.value = await resourcesApi.getResources()
   } catch (e) {
     console.warn('[Resources] 加载资源失败，使用空列表', e)
   }
 
-  gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } })
-    .fromTo('.hero-copy', { y: 28, opacity: 0 }, { y: 0, opacity: 1 })
-    .fromTo('.stats-overview', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
-    .fromTo('.category-nav', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
-    .fromTo('.filter-bar', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.35')
-    .fromTo('.resource-card', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.08 }, '-=0.35')
+  // 数据驱动的 resource-card 需要等 v-for 渲染完才存在
+  await nextTick()
+  gsap.fromTo(
+    '.resource-card',
+    { y: 30, opacity: 0 },
+    { y: 0, opacity: 1, stagger: 0.08, duration: 0.7, ease: 'power3.out' }
+  )
 })
 </script>
 

@@ -47,10 +47,12 @@ STYLE_PROMPTS = {
     "ink": {
         "name": "水墨风",
         # 现代水彩国风山水（参考首页 bgc1-4）：冷青/靛蓝、多层雾气、倒影、大量留白
-        # MoXin LoRA 降到 0.25 — 给笔触感但不抢主导
+        # MoXin LoRA 降到 0.3 — 给笔触感但不抢主导
+        # 用 (kw:N) 权重强力锚定水彩国风，避免滑向写实摄影
         "positive": (
-            "<lora:MoXinV1:0.25>, "
-            "contemporary Chinese watercolor landscape, 国风水彩山水, "
+            "<lora:MoXinV1:0.3>, "
+            "(traditional Chinese watercolor painting:1.4), (国风水彩山水:1.3), "
+            "(ink wash landscape:1.3), painterly brushwork, "
             "layered misty mountains, atmospheric perspective, "
             "soft indigo and cool blue tones, light watercolor wash, "
             "calm water with mirror-like reflection, generous white space, "
@@ -58,12 +60,15 @@ STYLE_PROMPTS = {
             "delicate brushwork, ethereal mist and fog, "
             "serene poetic atmosphere, elegant traditional Chinese aesthetic"
         ),
+        # 强力排除写实摄影 — GuoFeng3 在缺少 prompt 时会滑回真实风
         "negative": (
+            "(photograph:1.5), (photo:1.4), (DSLR:1.4), (realistic photo:1.4), "
+            "(photorealistic:1.4), (3D render:1.3), (CGI:1.3), "
             "oil painting, thick paint, heavy paint texture, "
-            "neon colors, saturated, photorealistic, 3D render, cartoon, anime, "
+            "neon colors, oversaturated, cartoon, anime, "
             "(monochrome:1.2), (pure black and white:1.2), "
             "abstract splatter, random ink blobs, distorted, "
-            "busy composition, modern building, technology, urban"
+            "busy composition, modern building, technology, urban skyline"
         ),
     },
     "classical": {
