@@ -378,15 +378,17 @@ class AIImageService:
         """
         sketch_b64 = self._clean_base64(sketch_data)
 
-        # 预处理草图：增强线条，去除背景噪点
+        # 预处理草图：增强线条，去除背景噪点（会反相成黑底白线，ControlNet 专用）
         sketch_b64 = self._preprocess_sketch_for_controlnet(sketch_b64)
 
         width, height = resolution
 
-        # ControlNet 配置 — weight 0.85 平衡草图引导与模型自由发挥
-        # 过高（>1.0）会让简陋草图绑死构图、抑制 prompt 内容；
-        # 过低（<0.6）则草图基本被忽略。0.85 是经验最佳点。
-        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.85"))
+        # ControlNet 配置 — weight 0.5 让草图松散引导构图，模型自由上色
+        # 实测（2026-06-09，真模型到位后首次有效 A/B）：
+        #   0.85+ → 潦草草图被原样描线、背景发黑，得不到水墨彩；
+        #   0.45~0.6 → 鸟/松等主体松散落位 + 青蓝水彩远山 + 留白宣纸（理想）；
+        #   <0.3 → 草图基本被忽略。0.5 取甜点区中值。
+        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.5"))
         cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.80"))
 
         controlnet_args = [{
@@ -968,18 +970,25 @@ class AIImageService:
         # ── 构建正向提示词 ──
         if has_people:
             landscape_anchor = "traditional Chinese painting, classical scene"
+        elif has_user_prompt:
+            # 用户给了具体主体（鸟/松/舟…）：只压人物，不强加"纯风景"。
+            # 之前的 (pure scenery:1.4) 会把用户主体一起抹掉 → 画面只剩山水或
+            # 被 GuoFeng 仕女偏好填回人物。这里给主体留出空间。
+            landscape_anchor = "(no people:1.4), natural scene, ink wash painting"
         else:
-            # 用 SD 权重语法强力锚定纯山水；GuoFeng3 默认偏好仕女，需重权强压
+            # 无用户主体：强力锚定纯山水；GuoFeng3 默认偏好仕女，需重权强压
             landscape_anchor = "(Chinese landscape painting:1.3), (pure scenery:1.4), (no people:1.5), mountain water nature, empty composition"
 
-        prompt_segment = f"{prompt_text}, " if has_user_prompt else ""
+        # 用户主体放最前并加权 1.4 —— 比 landscape_anchor / 风格预设更靠前、更重，
+        # 让"鸟/松/舟"成为画面主体，而非被山水或仕女偏好淹没。
+        prompt_segment = f"({prompt_text}:1.4), " if has_user_prompt else ""
 
         if chinese_model:
-            # 国风3 / 墨心 等专用模型：用简洁的中文绘画关键词
+            # 国风3 / 墨心 等专用模型：用户内容先行 → 质量 → 锚定 → 风格
             positive = (
+                f"{prompt_segment}"
                 f"{self.QUALITY_POSITIVE}, "
                 f"{landscape_anchor}, "
-                f"{prompt_segment}"
                 f"{style_data['positive']}"
             )
         else:
@@ -987,8 +996,8 @@ class AIImageService:
             context = "traditional Chinese ink painting, ancient Chinese art style"
             tail = "" if has_user_prompt else ", elegant composition, classical Chinese aesthetic"
             positive = (
-                f"{self.QUALITY_POSITIVE}, "
                 f"{prompt_segment}"
+                f"{self.QUALITY_POSITIVE}, "
                 f"{context}, "
                 f"{style_data['positive']}"
                 f"{tail}"
