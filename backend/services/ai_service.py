@@ -73,24 +73,50 @@ STYLE_PROMPTS = {
     },
     "classical": {
         "name": "古典长卷",
+        # 青绿山水（工笔重彩的山水画法）：石青石绿+泥金，细线勾勒。
+        # 锚定 landscape 而非 court，避免被带成宫廷室内场景。
         "positive": (
-            "gongbi painting, meticulous detail, mineral colors, "
-            "gold accent, silk scroll, elaborate"
+            "(青绿山水:1.4), (blue-green landscape painting:1.4), (gongbi landscape:1.3), "
+            "fine ink linework, mineral pigment colors, malachite green mountains, azurite blue, "
+            "gold outline accents, meticulous decorative detail, "
+            "elegant classical Chinese landscape, ancient handscroll art"
         ),
-        "negative": "loose sketch, minimal, abstract, western art, cartoon, anime, rough",
+        "negative": (
+            "(photograph:1.5), (photo:1.4), (realistic photo:1.4), (photorealistic:1.4), "
+            "(DSLR:1.4), (3D render:1.3), (CGI:1.3), (grayscale photo:1.3), "
+            "(indoor:1.3), (palace interior:1.3), desaturated, loose rough sketch, "
+            "western oil painting, cartoon, anime"
+        ),
     },
     "modern": {
         "name": "现代拼贴",
+        # 现代国风平面插画：扁平色块、装饰构成。重权强调 flat illustration 反写实。
         "positive": (
-            "contemporary illustration, clean composition, elegant palette, "
-            "Chinese aesthetic"
+            "(contemporary Chinese illustration:1.4), (flat illustration:1.4), "
+            "(modern guofeng graphic art:1.3), clean flat color shapes, "
+            "elegant limited palette, decorative minimalist composition, "
+            "stylized mountains clouds and architecture, poster design, clean crisp edges"
         ),
-        "negative": "old-fashioned, photorealistic photo, cartoon, anime, 3D render, grunge",
+        "negative": (
+            "(photograph:1.5), (photo:1.4), (photorealistic:1.5), (realistic:1.4), "
+            "(DSLR:1.4), (3D render:1.4), (CGI:1.3), "
+            "texture noise, grunge, messy detail, oil painting, grayscale photo"
+        ),
     },
     "abstract": {
         "name": "氛围抽象",
-        "positive": "abstract ink art, flowing washes, atmospheric, zen, dreamlike, poetic",
-        "negative": "realistic, figurative, photographic, crowded, rigid geometry",
+        # 写意泼墨抽象：留白、晕染、意到笔不到。MoXin LoRA 加笔触，重权反写实。
+        "positive": (
+            "<lora:MoXinV1:0.4>, (abstract ink wash painting:1.5), (xieyi freehand ink:1.4), "
+            "(flowing ink washes:1.3), atmospheric minimal composition, generous white space, "
+            "soft ink gradients, suggestive abstract forms, dreamlike poetic zen mood, "
+            "traditional Chinese ink"
+        ),
+        "negative": (
+            "(photograph:1.5), (photo:1.4), (photorealistic:1.5), (realistic:1.4), "
+            "(DSLR:1.4), (3D render:1.4), (CGI:1.3), "
+            "sharp literal detail, busy composition, rigid geometry, oil painting, cartoon, anime"
+        ),
     },
 }
 

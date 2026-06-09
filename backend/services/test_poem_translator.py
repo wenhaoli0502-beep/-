@@ -50,8 +50,12 @@ def test_translate_compound_imagery():
 
 
 def test_translate_longest_match_first():
-    """Compound 明月 should be preferred over single 明 + 月."""
-    out, _ = translate_imagery("明月清风")
+    """Compound 明月 should be preferred over single 明 + 月.
+
+    用 "明月" 单独验证成语条目优先于逐字拆分。
+    （不用 "明月清风"——那是更长的成语条目，会先命中，测的就不是 明月 vs 明+月。）
+    """
+    out, _ = translate_imagery("明月")
     assert "bright full moon" in out
     # The standalone "moon" keyword (single 月) should not appear as its own entry
     parts = [p.strip() for p in out.split(",")]
