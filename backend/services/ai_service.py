@@ -343,6 +343,9 @@ class AIImageService:
             "batch_size": 1,
             "n_iter": 1,
             "seed": -1,
+            # GuoFeng3 官方推荐 Clip skip 2（动漫系底模通用）：
+            # 默认 1 会让构图怪异并加重仕女倾向
+            "override_settings": {"CLIP_stop_at_last_layers": 2},
         }
 
         if use_hires:
@@ -396,6 +399,7 @@ class AIImageService:
             "n_iter": 1,
             "seed": -1,
             "resize_mode": 2,  # Resize and fill：保留比例不拉伸
+            "override_settings": {"CLIP_stop_at_last_layers": 2},
         }
 
         print(f"[SD] img2img: {width}x{height}, denoising={denoising}")
@@ -453,6 +457,7 @@ class AIImageService:
             "batch_size": 1,
             "n_iter": 1,
             "seed": -1,
+            "override_settings": {"CLIP_stop_at_last_layers": 2},
             "alwayson_scripts": {
                 "controlnet": {"args": controlnet_args}
             },
