@@ -28,6 +28,7 @@ import requests
 from PIL import Image
 
 from services.poem_translator import contains_chinese, translate_imagery
+from services.prompt_polish import polish_poem_to_imagery
 
 
 # 检测古风模型用的关键字（统一来源，避免三处重复）
@@ -246,7 +247,10 @@ class AIImageService:
             }
 
         # ── 构建提示词 ──
-        prompt_data = self._compose_prompt(sketch_image, prompt, style, negative_prompt)
+        # _compose_prompt 内可能调用 LLM 润色（阻塞 HTTP），放线程池避免卡事件循环
+        prompt_data = await asyncio.to_thread(
+            self._compose_prompt, sketch_image, prompt, style, negative_prompt
+        )
         full_prompt = prompt_data["positive"]
         full_negative = prompt_data["negative"]
 
@@ -992,21 +996,30 @@ class AIImageService:
         - 非古风模型：追加 Chinese painting 相关描述作为补偿
         """
         prompt_text = prompt.strip() if prompt else ""
+        polished_by_llm = False
 
-        # 中文 → 英文意象翻译（关键修复：SD 的 CLIP encoder 不理解中文）
+        # 中文 → 英文意象（SD 的 CLIP encoder 不理解中文）
         if prompt_text and contains_chinese(prompt_text):
-            translated, untranslated = translate_imagery(prompt_text)
-            if translated:
-                print(f"[SD] Translated Chinese prompt: {prompt_text!r} → {translated!r}")
-                if untranslated:
-                    print(f"[SD] Unmapped chars (kept as-is, may be ignored by CLIP): {untranslated}")
-                prompt_text = translated
+            # 优先 LLM 克制润色（更懂意境，会补 1-2 个相关氛围元素）。
+            # 未配置 LLM_API_KEY / 调用失败 → 自动降级到本地词表，不影响生图。
+            polished = polish_poem_to_imagery(prompt_text)
+            if polished:
+                print(f"[SD] LLM polished: {prompt_text!r} → {polished!r}")
+                prompt_text = polished
+                polished_by_llm = True
             else:
-                print(f"[SD] Chinese prompt has no recognized imagery, sending as-is: {prompt_text!r}")
+                translated, untranslated = translate_imagery(prompt_text)
+                if translated:
+                    print(f"[SD] Translated Chinese prompt: {prompt_text!r} → {translated!r}")
+                    if untranslated:
+                        print(f"[SD] Unmapped chars (kept as-is, may be ignored by CLIP): {untranslated}")
+                    prompt_text = translated
+                else:
+                    print(f"[SD] Chinese prompt has no recognized imagery, sending as-is: {prompt_text!r}")
 
-        # Prompt 增强：检测过短 prompt（≤3 个关键词），自动注入具象提示
-        # 否则 SD 在短 prompt 下会被风格关键词主导，画面变成抽象泼墨
-        if prompt_text:
+        # Prompt 增强（仅词表路径需要；LLM 润色已自带意境氛围，跳过避免堆砌）
+        if prompt_text and not polished_by_llm:
+            # 过短 prompt（≤3 关键词）注入具象提示，否则会被风格词主导成抽象泼墨
             keyword_count = len([k for k in prompt_text.split(",") if k.strip()])
             if keyword_count <= 3:
                 enrichment = self._enrich_sparse_prompt(prompt_text)
@@ -1014,8 +1027,7 @@ class AIImageService:
                     print(f"[SD] Sparse prompt ({keyword_count} kws) → enriched with: {enrichment!r}")
                     prompt_text = f"{prompt_text}, {enrichment}"
 
-            # 辽远意境构图：诗句含"远/天际/辽阔"类意象时，引导大留白+小主体构图
-            # （"孤帆远影碧空尽"的精髓是空旷与距离感，关键词碎片表达不出来）
+            # 辽远意境构图：含"远/天际/辽阔"类意象时，引导大留白+小主体构图
             _lower = prompt_text.lower()
             if any(w in _lower for w in ("distant", "horizon", "vanishing", "vast", "endless", "far away")):
                 prompt_text += ", vast open composition, expansive negative space, small subject in the distance"
@@ -1053,7 +1065,9 @@ class AIImageService:
                 else:
                     landscape_anchor = "(no people:1.4), scenic landscape painting composition, atmospheric natural setting"
             else:
-                landscape_anchor = "(no people:1.4), single subject focus, clean composition"
+                # 纯主体：主体为焦点 + 极简意境衬托（用户要"画个鸟也有点其余的东西"，
+                # 但 minimal/poetic 限定它克制、不喧宾夺主、不冒无关物）
+                landscape_anchor = "(no people:1.4), subject as clear focal point, minimal poetic background, atmospheric negative space"
         else:
             # 无用户主体：强力锚定纯山水；GuoFeng3 默认偏好仕女，需重权强压
             landscape_anchor = "(Chinese landscape painting:1.3), (pure scenery:1.4), (no people:1.5), mountain water nature, empty composition"
