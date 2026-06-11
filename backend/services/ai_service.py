@@ -46,15 +46,17 @@ def _matches_chinese_model(name: str) -> bool:
 STYLE_PROMPTS = {
     "ink": {
         "name": "水墨风",
-        # 国风水彩画法锚定。只描述"画法/介质/构图"，不塞具体景物（山/水/雾），
+        # 水墨画法锚定。只描述"画法/介质/构图"，不塞具体景物（山/水/雾），
         # 也不强制色调——内容和颜色完全交给用户 prompt；prompt 没提色时
         # "natural soft colors" 让事物以本色呈现。
         # （无 prompt 时由 SCENES 随机注入场景，不受此处影响。）
-        # MoXin LoRA 0.3 — 给笔触感但不抢主导
+        # MoXin LoRA 0.5 + 官方触发词 shuimobysim——0.3 时笔触感被 GuoFeng
+        # 盖住（用户反馈"没有水墨风格"），0.55 开始带出册页装裱/题字伪影，
+        # 0.5 是水墨味与干净画面的平衡点。
         "positive": (
-            "<lora:MoXinV1:0.3>, "
-            "(traditional Chinese watercolor painting:1.4), (国风水彩:1.3), "
-            "(ink wash painting:1.3), painterly brushwork, "
+            "<lora:MoXinV1:0.5>, shuimobysim, "
+            "(traditional Chinese ink wash painting:1.4), (水墨画:1.3), "
+            "expressive ink brushstrokes, soft ink wash gradients, "
             "light watercolor wash, natural soft colors, "
             "generous white space, minimalist composition, subtle ink outline, "
             "delicate brushwork, serene poetic atmosphere, "
@@ -69,6 +71,9 @@ STYLE_PROMPTS = {
             "(monochrome:1.2), (pure black and white:1.2), "
             "abstract splatter, random ink blobs, distorted, "
             "still life arrangement, tableware, plate, dish, food plating, "
+            "(calligraphy inscription:1.4), (chinese characters text:1.4), (seal stamp:1.4), "
+            "scroll mounting, picture frame, furniture, "
+            "page fold, book pages, album leaf border, paper seam, "
             "busy composition, modern building, technology, urban skyline"
         ),
     },
@@ -1067,6 +1072,10 @@ class AIImageService:
         # 草图模式额外强调（线稿转画面）
         if has_sketch:
             positive += ", detailed lineart to painting, clean background"
+            # MoXin 在 ControlNet 模式下 0.5 仍会带出册页边框/流苏伪影
+            # （草图边缘线被 LoRA 的装裱先验解读成画框），降到 0.4；
+            # 文生图无此干扰，保持 0.5 的浓水墨笔触。
+            positive = positive.replace("<lora:MoXinV1:0.5>", "<lora:MoXinV1:0.4>")
 
         # ── 构建负向提示词 ──
         base_neg = negative_prompt.strip() if negative_prompt else style_data.get("negative", "")
