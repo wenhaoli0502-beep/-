@@ -1039,8 +1039,15 @@ class AIImageService:
         style_data = self._style_prompts(style, has_prompt=has_user_prompt)
 
         # 智能判断：prompt 是否含人物意象（只算一次，正向/负向都用）
+        # 先剔除否定式短语 — LLM 常输出 "no human trace"/"no people"（无人意境），
+        # 简单子串匹配会把 "human" 误判成"有人物"，反而放行人物并撤掉反人物负向
+        # （实测"万径人踪灭"因此画出一堆人形）。
         prompt_lower = prompt_text.lower()
-        has_people = any(kw in prompt_lower for kw in self.PEOPLE_KEYWORDS)
+        _people_check = prompt_lower
+        for _neg in ("no human", "no people", "no person", "no figure", "no one",
+                     "without people", "without human", "uninhabited", "deserted", "devoid"):
+            _people_check = _people_check.replace(_neg, "")
+        has_people = any(kw in _people_check for kw in self.PEOPLE_KEYWORDS)
 
         # ── 构建正向提示词 ──
         if has_people:
