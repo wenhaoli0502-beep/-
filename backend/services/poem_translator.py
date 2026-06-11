@@ -724,6 +724,29 @@ COMPOUND_IMAGERY: dict[str, str] = {
     "佳期": "appointed time",
     "归期": "time of return",
 
+    # ─── v6 补漏：水/游/数量词/颜色组合（2026-06-09 实测"红鲤鱼在水中游"暴露）───
+    "水中游": "swimming in water",
+    "水中": "in the water",
+    "水里": "in the water",
+    "游动": "swimming",
+    "游泳": "swimming",
+    "一只": "a single",
+    "一条": "a single",
+    "一个": "a single",
+    "一朵": "a single",
+    "一棵": "a single",
+    "一座": "a single",
+    "红色": "red",
+    "蓝色": "blue",
+    "绿色": "green",
+    "黄色": "yellow",
+    "白色": "white",
+    "黑色": "black",
+    "紫色": "purple",
+    "金色": "golden",
+    "粉色": "pink",
+    "橙色": "orange",
+
     # ─── v5 补漏：最基础的人居/植物词竟然漏了 ───
     "人家": "rural dwelling country home",
     "小户": "small household",
@@ -1466,6 +1489,9 @@ SINGLE_IMAGERY: dict[str, str] = {
     "门": "gateway",
     "窗": "window",
     "桥": "bridge",
+
+    # v6 关键补漏："水"竟然缺（"水中游"暴露）
+    "水": "water",
 }
 
 # 跳过的虚词（语法字、连词、助词），不参与翻译，不报"未识别"。

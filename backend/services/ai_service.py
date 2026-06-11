@@ -46,19 +46,19 @@ def _matches_chinese_model(name: str) -> bool:
 STYLE_PROMPTS = {
     "ink": {
         "name": "水墨风",
-        # 现代水彩国风山水（参考首页 bgc1-4）：冷青/靛蓝、多层雾气、倒影、大量留白
-        # MoXin LoRA 降到 0.3 — 给笔触感但不抢主导
-        # 用 (kw:N) 权重强力锚定水彩国风，避免滑向写实摄影
+        # 国风水彩画法锚定。只描述"画法/介质/构图"，不塞具体景物（山/水/雾），
+        # 也不强制色调——内容和颜色完全交给用户 prompt；prompt 没提色时
+        # "natural soft colors" 让事物以本色呈现。
+        # （无 prompt 时由 SCENES 随机注入场景，不受此处影响。）
+        # MoXin LoRA 0.3 — 给笔触感但不抢主导
         "positive": (
             "<lora:MoXinV1:0.3>, "
-            "(traditional Chinese watercolor painting:1.4), (国风水彩山水:1.3), "
-            "(ink wash landscape:1.3), painterly brushwork, "
-            "layered misty mountains, atmospheric perspective, "
-            "soft indigo and cool blue tones, light watercolor wash, "
-            "calm water with mirror-like reflection, generous white space, "
-            "minimalist composition, subtle ink outline, "
-            "delicate brushwork, ethereal mist and fog, "
-            "serene poetic atmosphere, elegant traditional Chinese aesthetic"
+            "(traditional Chinese watercolor painting:1.4), (国风水彩:1.3), "
+            "(ink wash painting:1.3), painterly brushwork, "
+            "light watercolor wash, natural soft colors, "
+            "generous white space, minimalist composition, subtle ink outline, "
+            "delicate brushwork, serene poetic atmosphere, "
+            "elegant traditional Chinese aesthetic"
         ),
         # 强力排除写实摄影 — GuoFeng3 在缺少 prompt 时会滑回真实风
         "negative": (
@@ -68,34 +68,42 @@ STYLE_PROMPTS = {
             "neon colors, oversaturated, cartoon, anime, "
             "(monochrome:1.2), (pure black and white:1.2), "
             "abstract splatter, random ink blobs, distorted, "
+            "still life arrangement, tableware, plate, dish, food plating, "
             "busy composition, modern building, technology, urban skyline"
         ),
     },
     "classical": {
         "name": "古典长卷",
-        # 青绿山水（工笔重彩的山水画法）：石青石绿+泥金，细线勾勒。
-        # 锚定 landscape 而非 court，避免被带成宫廷室内场景。
+        # 工笔重彩画法锚定：石青石绿+朱砂泥金矿物色、细线勾勒、绢本质感。
+        # 只锚画种不锚景物（"青绿山水/landscape"会硬塞山水内容，已去除），
+        # 画什么由用户 prompt 决定。
+        # 失去 landscape 锚后模型容易滑向 3D 卡通渲染（实测空山诗变游戏场景），
+        # 用 (2D painting)+绢本质感正锚 + (3D/video game:1.5) 重权负锚双向压制。
         "positive": (
-            "(青绿山水:1.4), (blue-green landscape painting:1.4), (gongbi landscape:1.3), "
-            "fine ink linework, mineral pigment colors, malachite green mountains, azurite blue, "
-            "gold outline accents, meticulous decorative detail, "
-            "elegant classical Chinese landscape, ancient handscroll art"
+            "(工笔重彩:1.4), (traditional Chinese gongbi painting:1.4), "
+            "(2D flat traditional painting:1.3), painted on silk scroll, "
+            "antique silk texture, fine ink linework, "
+            "mineral pigment colors, malachite green and azurite blue, "
+            "vermilion and gold accents, meticulous decorative detail, "
+            "elegant classical Chinese painting masterpiece"
         ),
         "negative": (
             "(photograph:1.5), (photo:1.4), (realistic photo:1.4), (photorealistic:1.4), "
-            "(DSLR:1.4), (3D render:1.3), (CGI:1.3), (grayscale photo:1.3), "
+            "(DSLR:1.4), (3D render:1.5), (CGI:1.5), (video game graphics:1.5), "
+            "(cartoon:1.5), (anime:1.4), (grayscale photo:1.3), "
             "(indoor:1.3), (palace interior:1.3), desaturated, loose rough sketch, "
-            "western oil painting, cartoon, anime"
+            "western oil painting"
         ),
     },
     "modern": {
         "name": "现代拼贴",
         # 现代国风平面插画：扁平色块、装饰构成。重权强调 flat illustration 反写实。
+        # 只锚画法不锚景物（原 "stylized mountains clouds" 会硬塞山云，已去除）。
         "positive": (
             "(contemporary Chinese illustration:1.4), (flat illustration:1.4), "
             "(modern guofeng graphic art:1.3), clean flat color shapes, "
             "elegant limited palette, decorative minimalist composition, "
-            "stylized mountains clouds and architecture, poster design, clean crisp edges"
+            "poster design, clean crisp edges"
         ),
         "negative": (
             "(photograph:1.5), (photo:1.4), (photorealistic:1.5), (realistic:1.4), "
@@ -409,12 +417,12 @@ class AIImageService:
 
         width, height = resolution
 
-        # ControlNet 配置 — weight 0.5 让草图松散引导构图，模型自由上色
-        # 实测（2026-06-09，真模型到位后首次有效 A/B）：
+        # ControlNet 配置 — weight 0.6 让草图引导构图、主体稳定落位，模型自由上色
+        # 实测（2026-06-09，真模型到位后 A/B）：
         #   0.85+ → 潦草草图被原样描线、背景发黑，得不到水墨彩；
-        #   0.45~0.6 → 鸟/松等主体松散落位 + 青蓝水彩远山 + 留白宣纸（理想）；
-        #   <0.3 → 草图基本被忽略。0.5 取甜点区中值。
-        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.5"))
+        #   0.45~0.65 → 主体落位 + 水彩 + 留白宣纸（甜点区），0.6 主体最稳；
+        #   <0.3 → 草图基本被忽略。
+        cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.6"))
         cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.80"))
 
         controlnet_args = [{
@@ -527,9 +535,10 @@ class AIImageService:
 
         关键修复：过滤掉 None/空字符串。Forge 内置 ControlNet UI 即便没装任何模型，
         /controlnet/model_list 也会返回 [None]，长度为 1 但实际不可用。
+
+        不缓存结果：跟随健康检查（30s TTL）每轮重测。否则后端比 SD 先启动时，
+        首次探测失败会把 False 永久缓存，SD 就绪后画板模式仍被锁死在 img2img 降级。
         """
-        if self._sd_controlnet_available is not None:
-            return self._sd_controlnet_available
         try:
             resp = await asyncio.to_thread(
                 requests.get,
@@ -873,7 +882,7 @@ class AIImageService:
         "watermark, text, signature, "
         # 排除非水墨风格
         "anime, cartoon, 3D, photorealistic, oil painting, "
-        "thick paint, bright colors, neon, saturated, "
+        "thick paint, neon colors, oversaturated, "
         # 排除非传统介质
         "digital art, pixel art, vector"
     )
@@ -898,6 +907,16 @@ class AIImageService:
         "friend", "traveler", "guest", "wanderer", "soldier",
         "old man", "old woman", "old fisherman",
         "goddess", "immortal",
+    )
+
+    # 翻译后 prompt 含这些场景/环境词 → 用"山水画构图"锚撑起画面叙事；
+    # 不含 → 用"单主体聚焦"锚，防止模型擅自添加山水背景。
+    SCENE_KEYWORDS = (
+        "mountain", "hill", "peak", "ridge", "cliff", "valley",
+        "river", "lake", "stream", "waterfall", "water", "sea", "shore", "pond",
+        "sky", "cloud", "mist", "fog", "rain", "snow", "moon", "sunset", "sunrise",
+        "field", "plain", "grassland", "meadow", "prairie", "wilderness",
+        "forest", "wood", "desert", "village", "temple", "pavilion", "bridge",
     )
 
     # 短 prompt 增强字典 — 关键意象的常见英文修饰词
@@ -997,10 +1016,26 @@ class AIImageService:
         if has_people:
             landscape_anchor = "traditional Chinese painting, classical scene"
         elif has_user_prompt:
-            # 用户给了具体主体（鸟/松/舟…）：只压人物，不强加"纯风景"。
+            # 用户给了具体内容：只压人物，不强加"纯风景"。
             # 之前的 (pure scenery:1.4) 会把用户主体一起抹掉 → 画面只剩山水或
-            # 被 GuoFeng 仕女偏好填回人物。这里给主体留出空间。
-            landscape_anchor = "(no people:1.4), natural scene, ink wash painting"
+            # 被 GuoFeng 仕女偏好填回人物。
+            # 条件场景锚（核心："内容跟随 prompt"）：
+            #   prompt 提到山/水/雨等场景词 → 山水画构图锚，撑起画面叙事
+            #     （否则"空山新雨后"会退化成装饰纹样、"鱼在水中"画不出水）；
+            #   纯主体（荷花/鲤鱼）→ 单主体聚焦，杜绝擅自加山水。
+            has_scene = any(kw in prompt_lower for kw in self.SCENE_KEYWORDS)
+            if has_scene:
+                if style == "classical":
+                    # 古典+山水诗：青绿山水（实测唯一能让工笔重彩出正经
+                    # 山水画而非 3D 实景/装饰纹样的锚）
+                    landscape_anchor = (
+                        "(no people:1.4), (青绿山水:1.4), "
+                        "(blue-green landscape painting:1.3), scenic composition"
+                    )
+                else:
+                    landscape_anchor = "(no people:1.4), scenic landscape painting composition, atmospheric natural setting"
+            else:
+                landscape_anchor = "(no people:1.4), single subject focus, clean composition"
         else:
             # 无用户主体：强力锚定纯山水；GuoFeng3 默认偏好仕女，需重权强压
             landscape_anchor = "(Chinese landscape painting:1.3), (pure scenery:1.4), (no people:1.5), mountain water nature, empty composition"
