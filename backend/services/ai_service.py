@@ -71,7 +71,8 @@ STYLE_PROMPTS = {
             "(monochrome:1.2), (pure black and white:1.2), "
             "abstract splatter, random ink blobs, distorted, "
             "still life arrangement, tableware, plate, dish, food plating, "
-            "(calligraphy inscription:1.4), (chinese characters text:1.4), (seal stamp:1.4), "
+            "(calligraphy inscription:1.4), (chinese characters text:1.4), "
+            "(seal stamp:1.4), (red seal:1.4), (red stamp:1.3), "
             "scroll mounting, picture frame, furniture, "
             "page fold, book pages, album leaf border, paper seam, "
             "busy composition, modern building, technology, urban skyline"
@@ -1012,6 +1013,13 @@ class AIImageService:
                 if enrichment:
                     print(f"[SD] Sparse prompt ({keyword_count} kws) → enriched with: {enrichment!r}")
                     prompt_text = f"{prompt_text}, {enrichment}"
+
+            # 辽远意境构图：诗句含"远/天际/辽阔"类意象时，引导大留白+小主体构图
+            # （"孤帆远影碧空尽"的精髓是空旷与距离感，关键词碎片表达不出来）
+            _lower = prompt_text.lower()
+            if any(w in _lower for w in ("distant", "horizon", "vanishing", "vast", "endless", "far away")):
+                prompt_text += ", vast open composition, expansive negative space, small subject in the distance"
+                print("[SD] Distance imagery detected → vast composition hint added")
 
         has_sketch = bool(sketch_image and len(sketch_image) > 100)
         has_user_prompt = bool(prompt_text)

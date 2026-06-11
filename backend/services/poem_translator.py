@@ -246,6 +246,14 @@ COMPOUND_IMAGERY: dict[str, str] = {
     "云端": "above clouds",
     "天际": "horizon",
     "天边": "edge of sky",
+    # v7 补漏：含"空"的天空词被拆成 jade green/empty（"孤帆远影碧空尽"实测暴露）
+    "碧空尽": "sail vanishing into the clear azure sky",
+    "碧空": "clear azure sky",
+    "长空": "vast open sky",
+    "夜空": "night sky",
+    "天空": "sky",
+    "空山": "quiet empty mountains",
+    "天际流": "river flowing to the distant horizon",
 
     # 山水补充
     "两岸": "both river banks",
