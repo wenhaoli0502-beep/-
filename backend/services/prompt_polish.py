@@ -25,6 +25,7 @@ _SYSTEM = """你是把中国古诗转成 Stable Diffusion 提示词的专家。�
 4. 不要输出画风词（水墨、工笔、watercolor、ink 等由系统另加），只输出画面"内容"意象。
 5. 总词数控制在 6 到 12 个之间。
 6. 只输出英文关键词串，逗号分隔。不要解释、不要引号、不要换行、不要 markdown。
+7. 物件一律用传统中式形态，保证古风意境：船 = traditional Chinese wooden boat 或 sampan（绝不用西式 sailing boat / yacht）；建筑 = ancient Chinese architecture / pavilion；桥 = arched stone bridge。
 
 示例：
 输入：一只鸟在天上飞
@@ -34,7 +35,7 @@ _SYSTEM = """你是把中国古诗转成 Stable Diffusion 提示词的专家。�
 输出：a single red carp, only one fish, swimming, clear rippling water, gentle ripples, a few water plants
 
 输入：孤帆远影碧空尽
-输出：a lone sailing boat, single small sail, vanishing into the distance, clear vast sky, calm wide river, expansive empty space"""
+输出：a single small traditional Chinese wooden boat, only one boat, tiny in the distance, calm wide river, clear vast sky, misty far mountains, expansive empty water"""
 
 # 成功结果缓存（失败不缓存，便于网络恢复后重试）
 _cache: dict[str, str] = {}
