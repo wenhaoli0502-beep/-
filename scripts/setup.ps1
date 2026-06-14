@@ -76,17 +76,12 @@ try {
 }
 
 # ─── 4. 装后端 Python 依赖 ──────────────────────────────
-Write-Step "4/6  创建 Python venv + 装后端依赖"
+# 用系统 python 安装 —— 与 一键启动.bat / start_backend.ps1 的 "python main.py" 一致，
+# 避免"装进 .venv 但启动却用系统 python"导致启动时找不到依赖。
+Write-Step "4/6  安装后端 Python 依赖（系统 Python）"
 
-if (-not (Test-Path ".venv")) {
-    python -m venv .venv
-    Write-OK "创建 venv"
-} else {
-    Write-OK ".venv 已存在，跳过创建"
-}
-
-& ".venv\Scripts\python.exe" -m pip install --upgrade pip -q
-& ".venv\Scripts\python.exe" -m pip install -r backend\requirements.txt
+python -m pip install --upgrade pip -q
+python -m pip install -r backend\requirements.txt
 Write-OK "后端依赖装好"
 
 # ─── 5. 拷模型到 SD WebUI ────────────────────────────────
@@ -120,29 +115,24 @@ if (-not (Test-Path "external_models")) {
     }
 }
 
-# ─── 6. 初始化配置 + 数据库 ──────────────────────────────
-Write-Step "6/6  初始化 .env 和数据库"
+# ─── 6. 初始化配置 ──────────────────────────────────────
+# 注意：后端读的是 backend\.env（main.py 在 backend 目录里 load_dotenv），
+# 不是项目根的 .env —— 所以必须操作 backend\.env。
+Write-Step "6/6  初始化后端配置 (backend\.env)"
 
-if (-not (Test-Path ".env")) {
-    if (Test-Path ".env.example") {
-        Copy-Item ".env.example" ".env"
-        # 替换 SECRET_KEY 为随机值
-        $newSecret = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
-        (Get-Content ".env") -replace "SECRET_KEY=.*", "SECRET_KEY=$newSecret" | Set-Content ".env"
-        Write-OK ".env 已创建（生成随机 SECRET_KEY）"
+if (-not (Test-Path "backend\.env")) {
+    if (Test-Path "backend\.env.example") {
+        Copy-Item "backend\.env.example" "backend\.env"
+        Write-OK "backend\.env 已创建"
+        Write-Host "        如需 AI 意境润色：编辑 backend\.env 填入 LLM_API_KEY" -ForegroundColor DarkGray
+        Write-Host "        智谱 GLM-4-Flash 免费 key: https://open.bigmodel.cn" -ForegroundColor DarkGray
     }
 } else {
-    Write-OK ".env 已存在，跳过"
+    Write-OK "backend\.env 已存在，跳过"
 }
 
-if (-not (Test-Path "backend\poem_painting.db")) {
-    Push-Location backend
-    & "..\.venv\Scripts\python.exe" init_db.py
-    Pop-Location
-    Write-OK "数据库已初始化"
-} else {
-    Write-OK "数据库已存在，跳过"
-}
+# 数据库无需手动初始化：后端首次启动时（main.py startup 事件）自动建表并灌入种子数据
+Write-OK "数据库将在首次启动后端时自动创建"
 
 # ─── 完成 ──────────────────────────────────────────────
 Write-Host ""
