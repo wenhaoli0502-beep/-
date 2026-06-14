@@ -69,15 +69,10 @@ $excludes = @(
     "--exclude=.env",
     "--exclude=*.db",
     "--exclude=*.sqlite3",
-    "--exclude=backend/main.log",
-    "--exclude=backend/uploads/artworks/*",
+    "--exclude=*.log",
     "--exclude=dist",
-    "--exclude=.superpowers",
     "--exclude=.claude/settings.local.json",
-    "--exclude=tmp",
-    "--exclude=promo/out/render*.log",
-    "--exclude=promo/ref",
-    "--exclude=external_models/.gitkeep"
+    "--exclude=tmp"
 )
 
 Write-Host "    正在压缩，请等约 1-3 分钟（取决于硬盘速度）..."
