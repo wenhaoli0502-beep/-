@@ -439,6 +439,9 @@ class AIImageService:
         cn_weight = float(os.getenv("CONTROLNET_WEIGHT", "0.6"))
         cn_guidance_end = float(os.getenv("CONTROLNET_GUIDANCE_END", "0.80"))
 
+        # resize_mode 用字符串而非整数 1 —— 独立的 sd-webui-controlnet 扩展
+        # （秋叶整合包等）的 ControlNetUnit 对该字段校验更严，传整数会 pydantic
+        # 校验失败报 500；字符串 "Crop and Resize" 两种 ControlNet 实现都接受。
         controlnet_args = [{
             "input_image": sketch_b64,
             "module": self.controlnet_module,
@@ -446,7 +449,7 @@ class AIImageService:
             "weight": cn_weight,
             "guidance_start": 0.0,
             "guidance_end": cn_guidance_end,
-            "resize_mode": 1,
+            "resize_mode": "Crop and Resize",
             "pixel_perfect": True,
         }]
 
