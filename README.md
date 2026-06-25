@@ -70,7 +70,7 @@
 **这 3 个模型从哪来：**
 - 如果你拿到的是**完整压缩包**：模型就在项目里的 `external_models\` 文件夹，直接按上表拷。
 - 如果你是**从 GitHub clone 的**：仓库里**不含**这 3 个模型（共 ~3.7GB，超出 GitHub 限制没上传），请从网盘下载：
-  - **模型网盘**：（此处填你的网盘链接）
+  - **模型网盘**：https://pan.baidu.com/s/16Uoq6zSn9IfCm2lMQXVueQ?pwd=1111 （提取码 `1111`）
   - 或各自从来源下载：GuoFeng3.4（[LibLib](https://www.liblib.art/)）、control_v11p_sd15_scribble（[HuggingFace](https://huggingface.co/lllyasviel/ControlNet-v1-1)）、MoXinV1（[Civitai](https://civitai.com/)）
 
 > 放好后，在 SD WebUI 左上角把主模型切换到 **GuoFeng3.4**。
