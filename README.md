@@ -17,7 +17,7 @@
 | **显卡** | **NVIDIA 独显，显存 ≥ 6GB** | ❌ 没独显**根本无法生图**，这是硬门槛 |
 | Python | 3.10（安装时勾选 "Add to PATH"） | 后端起不来 |
 | Node.js | 18 或更高（含 npm） | 前端起不来 |
-| **SD WebUI Forge** | 需**单独安装**（不在本项目内） | ❌ 无法生图 |
+| **SD WebUI** | 需单独装（用秋叶整合包，见下方安装步骤第 2 步） | ❌ 无法生图 |
 | 磁盘 | 预留 ≥ 15GB（SD + 模型 + 依赖） | 装不下 |
 
 > ⚠️ 如果你没有 NVIDIA 独显，这个项目对你无法使用——AI 生图必须靠显卡。请先确认这一点再往下走。
@@ -26,16 +26,40 @@
 
 ## 二、安装步骤（第一次拿到项目）
 
-### 1. 装好三个前置软件
+### 1. 装 Python 和 Node.js
 - [Python 3.10](https://www.python.org/downloads/release/python-31011/)（安装界面**务必勾选 Add python.exe to PATH**）
 - [Node.js LTS](https://nodejs.org/)（一路下一步即可，自带 npm）
-- [SD WebUI Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge)（按官方说明装，默认装到 `D:\sd-webui-forge`）
 
-### 2. 把项目解压到纯英文路径
+### 2. 装 AI 引擎 SD WebUI（秋叶整合包，按显卡选版本）
+
+本项目的 AI 生图靠 Stable Diffusion WebUI。**推荐用秋叶整合包**——解压即用、新手友好、已适配新显卡：
+
+- **下载**：https://pan.quark.cn/s/2c832199b09b
+- **解压密码**：`bilibili-秋葉aaaki`
+- **官方图文教程**（从下载到出图）：https://bxel2m5tvh.feishu.cn/wiki/I5qCwlPXMiFOn7khNZScAOTCnoc
+
+**① 先查显卡型号**：`Win + R` → 输 `dxdiag` → 回车 →「显示」选项卡看显卡名（如 RTX 4060）
+
+**② 按显卡下对应版本**（认文件名里的 `cuXXX`，下错会报"显卡太新/不匹配"）：
+
+| 你的显卡 | 下哪个包 |
+|---|---|
+| **RTX 50 系**（5060/5070/5080/5090） | 文件名带 **`cu128`** 的 |
+| **RTX 40 / 30 / 20 系、GTX 16 / 10 系** | **`cu121`** 普通/推荐版 |
+| **AMD 显卡**（RX 系列） | **「AMD 显卡」**专版 |
+| 只有核显、无独显 | ❌ 装不了，必须 NVIDIA 独显 |
+
+> 拿不准就下 `cu128` 版最保险，但**显卡驱动要先更新到最新**（NVIDIA 官网下）。
+
+**③ 解压**：必须用 **Bandizip / 7-Zip** 右键解压（**别用 Windows 自带解压**，会报"灾难性故障"），填密码 `bilibili-秋葉aaaki`。
+
+**④ 验证**：先装整合包里的 `dotnet` 依赖，再双击「**绘世启动器.exe**」→ 点「一键启动」→ 浏览器能打开 SD 界面（http://127.0.0.1:7860）就成功。SD 装在哪都行，端口固定 7860，后端按这个连。
+
+### 3. 把本项目解压到纯英文路径
 例如 `D:\poem-prompt\`。**不要放在含中文或空格的路径**，否则部分脚本会出错。
 
-### 3. 放置 AI 模型
-项目自带的 `external_models\` 里有 3 个模型，把它们拷到 SD WebUI 的对应目录：
+### 4. 放置 AI 模型
+项目自带的 `external_models\` 里有 3 个模型，拷到 SD WebUI 的对应目录：
 
 | 模型文件 | 放到 SD WebUI 的 |
 |---------|------------------|
@@ -43,10 +67,10 @@
 | `control_v11p_sd15_scribble.pth`（草图，~1.4GB） | `models\ControlNet\` |
 | `MoXinV1.safetensors`（墨心笔触，~145MB） | `models\Lora\` |
 
-> 💡 右键运行 `scripts\setup.ps1` 会**自动**完成「拷模型 + 装依赖 + 建配置」三件事，推荐用它，省去手动操作。
-> 如果 PowerShell 拒绝执行，先用管理员开 PowerShell 跑一次：`Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`
+> 放好后,在 SD WebUI 左上角把主模型切换到 **GuoFeng3.4**。
 
-### 4. 装项目依赖（setup.ps1 已自动做；手动则执行）
+### 5. 装项目依赖
+在项目文件夹地址栏输 `powershell` 回车，执行：
 ```powershell
 npm install                              # 前端依赖
 python -m pip install -r backend\requirements.txt   # 后端依赖
