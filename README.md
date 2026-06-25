@@ -59,7 +59,7 @@
 例如 `D:\poem-prompt\`。**不要放在含中文或空格的路径**，否则部分脚本会出错。
 
 ### 4. 放置 AI 模型
-项目自带的 `external_models\` 里有 3 个模型，拷到 SD WebUI 的对应目录：
+把 3 个模型拷到 SD WebUI 的对应目录：
 
 | 模型文件 | 放到 SD WebUI 的 |
 |---------|------------------|
@@ -67,7 +67,13 @@
 | `control_v11p_sd15_scribble.pth`（草图，~1.4GB） | `models\ControlNet\` |
 | `MoXinV1.safetensors`（墨心笔触，~145MB） | `models\Lora\` |
 
-> 放好后,在 SD WebUI 左上角把主模型切换到 **GuoFeng3.4**。
+**这 3 个模型从哪来：**
+- 如果你拿到的是**完整压缩包**：模型就在项目里的 `external_models\` 文件夹，直接按上表拷。
+- 如果你是**从 GitHub clone 的**：仓库里**不含**这 3 个模型（共 ~3.7GB，超出 GitHub 限制没上传），请从网盘下载：
+  - **模型网盘**：（此处填你的网盘链接）
+  - 或各自从来源下载：GuoFeng3.4（[LibLib](https://www.liblib.art/)）、control_v11p_sd15_scribble（[HuggingFace](https://huggingface.co/lllyasviel/ControlNet-v1-1)）、MoXinV1（[Civitai](https://civitai.com/)）
+
+> 放好后，在 SD WebUI 左上角把主模型切换到 **GuoFeng3.4**。
 
 ### 5. 装项目依赖
 在项目文件夹地址栏输 `powershell` 回车，执行：
@@ -80,7 +86,14 @@ python -m pip install -r backend\requirements.txt   # 后端依赖
 
 ## 三、启动与访问
 
-**双击项目根目录的 `一键启动.bat`** —— 它会依次拉起 SD WebUI、后端、前端三个窗口，等约 60 秒后自动打开浏览器。
+**启动顺序很重要:先开 SD,再开本项目。**
+
+1. **先启动 SD WebUI**:
+   - 用**秋叶整合包**的:双击「**绘世启动器.exe**」→ 点「一键启动」,等浏览器打开 SD 界面(7860)
+   - 用**标准 Forge** 且装在 `D:\sd-webui-forge` 的:可跳过本步,让下一步的 bat 自动起
+2. **再双击项目根目录的 `一键启动.bat`**:它检测到 SD 已在运行会**自动跳过启动 SD**,只起后端 + 前端,约 60 秒后浏览器打开 http://127.0.0.1:5173
+
+> ⚠️ `一键启动.bat` 里启动 SD 的路径写死为 `D:\sd-webui-forge`(标准 Forge)。**如果你用秋叶整合包(路径不同),按上面"先手动开 SD"即可**,bat 会自动跳过那步——不用改 bat。
 
 | 服务 | 地址 | 首次启动 |
 |------|------|---------|
