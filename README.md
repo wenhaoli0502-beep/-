@@ -59,13 +59,16 @@
 例如 `D:\poem-prompt\`。**不要放在含中文或空格的路径**，否则部分脚本会出错。
 
 ### 4. 放置 AI 模型
-把 3 个模型拷到 SD WebUI 的对应目录：
+把 3 个模型拷到 **SD WebUI 的 `models` 文件夹**下对应的子目录里：
 
-| 模型文件 | 放到 SD WebUI 的 |
+| 模型文件 | 放到 `models\` 下的 |
 |---------|------------------|
-| `GuoFeng3.4.safetensors`（主模型，~2.2GB） | `models\Stable-diffusion\` |
-| `control_v11p_sd15_scribble.pth`（草图，~1.4GB） | `models\ControlNet\` |
-| `MoXinV1.safetensors`（墨心笔触，~145MB） | `models\Lora\` |
+| `GuoFeng3.4.safetensors`（主模型，~2.2GB） | `Stable-diffusion\` 子文件夹 |
+| `control_v11p_sd15_scribble.pth`（草图，~1.4GB） | `ControlNet\` 子文件夹 |
+| `MoXinV1.safetensors`（墨心笔触，~145MB） | `Lora\` 子文件夹 |
+
+> **`models` 文件夹在哪？** 在 SD WebUI 的安装目录里。
+> 秋叶整合包用户最快的找法：打开「**绘世启动器**」→ 点中间的「**根目录**」按钮 → 自动打开 SD 文件夹 → 进 `models`,里面就有 `Stable-diffusion`、`ControlNet`、`Lora` 这几个子文件夹,对号入座放进去。
 
 **这 3 个模型从哪来：**
 - 如果你拿到的是**完整压缩包**：模型就在项目里的 `external_models\` 文件夹，直接按上表拷。
